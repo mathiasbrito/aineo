@@ -17,7 +17,7 @@ local WIDTH, HEIGHT = 22, 2
 
 --- The aisle: the mouse's hole at its left end, a crumb, a desk, a spot aside
 --- and the cat's basket at its right end, and a wall after it.
-local AISLE = '# plan\n \n ' .. (' '):rep(WIDTH) .. '\n h.w.......c.s....a..n#\n'
+local AISLE = '# plan\n \n ' .. (' '):rep(WIDTH) .. '\n h.w.......c.s.a.....n#\n'
 
 local AISLE_LEGEND = {
   h = { spot = 'hole' },
@@ -117,6 +117,17 @@ local function cells_at(stage, agents, times, colours)
     end, colours)
   end
   return seen, pictures
+end
+
+--- Advances `stage` every twentieth of a second from 0 to `seconds`.
+---
+---@param stage aineo.office_scene.Stage
+---@param agents fun(time: number): aineo.office_states.Agent[] the agents at a time
+---@param seconds number
+local function advance_until(stage, agents, seconds)
+  for tick = 0, seconds * 20 do
+    stage.advance(agents(tick / 20), tick / 20)
+  end
 end
 
 --- No agent.
@@ -317,7 +328,7 @@ T['an agent']['goes back, once the mouse is home, to what the state it is in by 
 
   local seen = cells_at(stage, working_then_standing, { 2.9, 3.5, 8 }, { scene.AGENT })
 
-  eq({ seen[3.5][1] == seen[2.9][1], seen[8][1] }, { true, '17,1' })
+  eq({ seen[3.5][1] == seen[2.9][1], seen[8][1] }, { true, '14,1' })
 end
 
 T['an agent']['goes back once the cat has chased the mouse into its hole'] = function()
@@ -380,6 +391,38 @@ T['an office without a mouse']['plays the same whether its characters chase mice
   local crew = scene.agents_in('working', 'standing')
 
   eq(pictures_over(reacting, crew, 8), pictures_over(plain, crew, 8))
+end
+
+T['the cat']['runs after the mouse it chases, not after an agent walking nearer to it'] = function()
+  local width = 31
+  local pack = scene.people_pack('# plan\n \n h.........c..ak...............f\n', {
+    h = { spot = 'hole' },
+    c = { spot = 'crumb' },
+    a = { spot = 'aside' },
+    k = { spot = 'basket' },
+    f = { spot = 'far' },
+  }, {
+    characters = {
+      agent = AGENT,
+      mouse = MOUSE,
+      cat = vim.tbl_extend('force', CAT, {
+        chases = { mouse = { within = 5, play = 'chase', the_one_chased_plays = 'flee' } },
+      }),
+    },
+    activities = vim.tbl_extend('force', chase_activities('standing'), {
+      stand = { steps = { { at = 'aside' } } },
+      work = { steps = { { at = 'far' } } },
+    }),
+    states = { standing = 'stand', working = 'work' },
+  })
+  local stage = scene.stage_of(pack, width, 1, { random = scene.always(0) })
+  local walking_away_at_1_6 = function(time)
+    return scene.agents_in(time < 1.6 and 'standing' or 'working')
+  end
+
+  advance_until(stage, walking_away_at_1_6, 2)
+
+  eq(column_of(scene.agent_cell(stage.picture(), width, 1, GREEN)) < 14, true)
 end
 
 T['a step that runs'] = MiniTest.new_set()
