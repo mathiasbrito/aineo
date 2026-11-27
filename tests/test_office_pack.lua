@@ -282,7 +282,7 @@ T['load()']['gives the activities of the pack'] = function()
     who = 'agents',
     chance = 1,
     players = 1,
-    steps = { { at = 'desk', pose = 'typing', even_if_taken = false } },
+    steps = { { at = 'desk', pose = 'typing', even_if_taken = false, runs = false } },
   })
 end
 

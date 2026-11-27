@@ -11,7 +11,11 @@ local M = {}
 M.TEXT_ROLES = { 'name', 'status', 'thought', 'warning' }
 
 --- The kinds of character a pack draws.
-M.CHARACTER_KINDS = { 'agent', 'subagent', 'cat' }
+M.CHARACTER_KINDS = { 'agent', 'subagent', 'cat', 'mouse' }
+
+--- The kinds of character that are no agent: each lives a life of its own,
+--- in the activities whose `who` names it.
+M.ANIMAL_KINDS = { 'cat', 'mouse' }
 
 --- The fields of a tool call a trigger matches on, besides `tool` and
 --- `agent`.
@@ -38,7 +42,7 @@ local SHOWN = { 'time', 'date', 'sky', 'plan', 'printing', 'name' }
 
 --- Whom a step may follow: the names `aineo.office_scene`'s `following`
 --- acts on.
-local FOLLOWED = { 'someone_walking' }
+local FOLLOWED = { 'someone_walking', 'the_one_it_chases' }
 
 --- A match: plain words, a glob, or `{ lua_pattern = … }`.
 local MATCH = schema.text_or_table(
@@ -73,11 +77,33 @@ M.COLOURS = schema.map(schema.colour, { keys = schema.name, most = schema.MAX_CO
 --- The colours of the office's text, by role.
 M.TEXT_COLOURS = schema.map(schema.text_colour, { keys = TEXT_ROLE_NAME })
 
+--- What a character does when one of another kind is out on the floor
+--- within `within` cells of it: it plays `play`; the one it chases plays
+--- `the_one_chased_plays`.
+M.CHASE = schema.fields('a chase', {
+  within = schema.required(schema.count),
+  play = schema.required(schema.reference('activity')),
+  the_one_chased_plays = schema.reference('activity'),
+})
+
+--- What a character does when one of another kind it is scared of is out on
+--- the floor within `within` cells of it: it plays `play` until that one is
+--- back in the spot it lives in.
+M.SCARE = schema.fields('a scare', {
+  within = schema.required(schema.count),
+  play = schema.required(schema.reference('activity')),
+})
+
+local CHARACTER_KIND = schema.choice(M.CHARACTER_KINDS)
+
 M.CHARACTER = schema.fields('a character', {
   colours = schema.list(schema.colour, 1),
   poses = schema.anything,
-  like = schema.choice(M.CHARACTER_KINDS),
+  like = CHARACTER_KIND,
   how_many = schema.count,
+  lives_in = schema.name,
+  chases = schema.map(M.CHASE, { keys = CHARACTER_KIND }),
+  scared_of = schema.map(M.SCARE, { keys = CHARACTER_KIND }),
 })
 
 M.POSE = schema.fields('a pose', {
@@ -90,6 +116,7 @@ M.POSE = schema.fields('a pose', {
   in_front = schema.reference('piece'),
   walks_as = schema.reference('pose'),
   rises = schema.list(schema.number, 1),
+  asleep = schema.flag,
 }, { at_least_one_of = { 'art', 'like' } })
 
 M.POSES = schema.map(M.POSE, { keys = schema.name })
@@ -135,12 +162,13 @@ M.STEP = schema.fields('a step', {
   leave = schema.reference('thing'),
   remove = schema.reference('thing'),
   follow = schema.choice(FOLLOWED),
+  runs = schema.with_default(schema.flag, false),
 })
 
 M.ACTIVITY = schema.fields('an activity', {
   about = schema.with_default(schema.text, ''),
   label = schema.text,
-  who = schema.with_default(schema.choice({ 'agents', 'cat' }), 'agents'),
+  who = schema.with_default(schema.choice({ 'agents', unpack(M.ANIMAL_KINDS) }), 'agents'),
   during = schema.list(schema.reference('during', STATE_REFERENCE), 1),
   chance = schema.with_default(schema.amount, 1),
   players = schema.with_default(schema.count, 1),
