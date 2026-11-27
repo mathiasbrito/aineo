@@ -1,5 +1,5 @@
 --- A character that follows another on the move: the cat that trails
---- someone walking.
+--- someone walking, or one that chases the character it chases.
 
 local durations = require('aineo.office_scene.durations')
 local holding = require('aineo.office_scene.holding')
@@ -8,16 +8,17 @@ local walking = require('aineo.office_scene.walking')
 
 local M = {}
 
---- The only thing a step's `follow` can name: the nearest character on the
---- move.
+--- What a step's `follow` can name: the nearest character on the move, and
+--- the one its character chases (`encounters.lua`).
 M.SOMEONE_WALKING = 'someone_walking'
+M.THE_ONE_IT_CHASES = 'the_one_it_chases'
 
 --- Whether `step` has its character follow someone on the move.
 ---
 ---@param step table
 ---@return boolean
 function M.is_followed_by(step)
-  return step.follow == M.SOMEONE_WALKING
+  return step.follow == M.SOMEONE_WALKING or step.follow == M.THE_ONE_IT_CHASES
 end
 
 --- The character on the move that is nearest to `performer`, other than it;
@@ -32,7 +33,7 @@ function M.nearest_walker(context, performer)
     return nil
   end
   local nearest, nearest_distance = nil, math.huge
-  for _, group in ipairs({ context.agents, context.cats }) do
+  for _, group in ipairs({ context.agents, context.animals }) do
     for _, other in ipairs(group) do
       if other ~= performer and other.column and #other.path > 0 then
         local distance = math.abs(other.column - performer.column)
@@ -46,8 +47,24 @@ function M.nearest_walker(context, performer)
   return nearest
 end
 
---- Has the performer follow the nearest character on the move for the time
---- of `step`; a performer with no one to follow has the step over at once.
+--- The character `performer` follows in `step`: the nearest on the move, or
+--- the one it chases while that one is in the office; none when there is
+--- no such character.
+---
+---@param context aineo.office_scene.DirectorContext
+---@param performer aineo.office_scene.Performer
+---@param step table
+---@return aineo.office_scene.Performer|nil
+function M.target_of(context, performer, step)
+  if step.follow == M.THE_ONE_IT_CHASES then
+    local chased = performer.chasing
+    return chased and context.by_id[chased.id] == chased and chased or nil
+  end
+  return M.nearest_walker(context, performer)
+end
+
+--- Has the performer follow the character `step` names for the time of the
+--- step; a performer with no one to follow has the step over at once.
 ---
 ---@param context aineo.office_scene.DirectorContext
 ---@param performer aineo.office_scene.Performer
@@ -55,7 +72,7 @@ end
 ---@param time number
 function M.start(context, performer, step, time)
   holding.let_go_of_spot(context, performer)
-  local target = M.nearest_walker(context, performer)
+  local target = M.target_of(context, performer, step)
   performer.following = target
   performer.step_seconds = target and durations.seconds_of(step.for_seconds, context.random) or 0
   performer.arrived_at = time

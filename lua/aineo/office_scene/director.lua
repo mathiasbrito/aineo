@@ -16,11 +16,17 @@
 --- plays that as an interlude, after which it goes back to what its state asks
 --- for.
 ---
+--- A character out on the floor is chased by those that chase its kind, and
+--- frightens those scared of it, who go back to what they were doing once it
+--- is home (`encounters.lua`); an agent that has taken fright is still about
+--- what its state asks for, and a new state waits until it goes back.
+---
 --- An agent has a place among the agents from the moment it arrives to the
 --- moment it leaves: the lowest number no other agent has. Its colour, its
 --- desk and its monitor go by its place.
 
 local durations = require('aineo.office_scene.durations')
+local encounters = require('aineo.office_scene.encounters')
 local following = require('aineo.office_scene.following')
 local holding = require('aineo.office_scene.holding')
 local named_spots = require('aineo.office_scene.named_spots')
@@ -63,7 +69,7 @@ local WANTED, RANDOM, INTERLUDE = performers.WANTED, performers.RANDOM, performe
 ---@field update fun(agents: aineo.office_states.Agent[], now: number) brings the agents up to `now`, in the states they are in
 ---@field characters fun(): aineo.office_scene.Character[] the agents with a place on the plan, in the order they were given
 ---@field things fun(): aineo.office_scene.LyingThing[] what lies on the floor, the oldest first
----@field activities_played fun(): table<string, table> the activity each agent plays now, by its id
+---@field activities_played fun(): table<string, table> the activity each agent plays now, by its id; none for an agent that has taken fright, which is still about what its state asks for
 ---@field places fun(): table<string, integer> the place of every agent the director knows, by its id
 ---@field use_layout fun(layout: aineo.office_scene.FloorLayout) goes on in a new layout of the same plan: each agent keeps its activity and its step, at the spot of the same name and number, the agents taken in the order they were given so that a random source draws for them in that order
 
@@ -74,7 +80,7 @@ local WANTED, RANDOM, INTERLUDE = performers.WANTED, performers.RANDOM, performe
 ---@field agents aineo.office_scene.Performer[] the agents' performers, in the order the agents were given
 ---@field by_id table<string, aineo.office_scene.Performer> every performer, by its id
 ---@field moved_in_a_row integer how many characters are being moved off their spots, one by another, at this moment
----@field cats aineo.office_scene.Performer[] the cats' performers, none until the office has been advanced
+---@field animals aineo.office_scene.Performer[] the animals' performers, the cats and the mice, none until the office has been advanced
 ---@field layout aineo.office_scene.FloorLayout
 ---@field random fun(): number a number from 0 up to, not including, 1
 ---@field taken table<aineo.office_scene.Spot, string> the id of the character that has each spot taken
@@ -193,6 +199,7 @@ local function begin_step(context, performer, index, time)
   local step = performer.activity.steps[index]
   performer.steps_begun = performer.steps_begun + 1
   performer.step_index = index
+  performer.runs = step.runs
   performer.step_seconds = nil
   performer.arrived_at = nil
   performer.looks_again_at = nil
@@ -428,7 +435,8 @@ function settle_at_spot(context, performer, step, time)
   context.moved_in_a_row = context.moved_in_a_row - 1
 end
 
---- Has the performer, whose activity is over, go back to the activity its
+--- Has the performer, whose activity is over, go back to what it was doing
+--- when it took fright (`encounters.go_back()`), or to the activity its
 --- state asks for when it played an interlude, or else play an activity
 --- picked at random among those that name its state, and the characters it
 --- plays with begin it too; when none can be picked, it keeps its last pose
@@ -440,6 +448,9 @@ end
 ---@return boolean played whether a new activity began
 local function start_next_activity(context, performer, time)
   if reactions.begin_cleaning_after_upset(context, performer, time, play) then
+    return true
+  end
+  if encounters.go_back(context, performer, time, play) then
     return true
   end
   local wanted = performer.wanted_name
@@ -538,51 +549,53 @@ local function resume_step(context, performer)
   end
 end
 
---- Whether an agent has gone beside `cat`, or is on its way, and its step is
---- not over at `now`.
+--- Whether an agent has gone beside `animal`, or is on its way, and its step
+--- is not over at `now`.
 ---
 ---@param context aineo.office_scene.DirectorContext
----@param cat aineo.office_scene.Performer
+---@param animal aineo.office_scene.Performer
 ---@param now number
 ---@return boolean
-local function is_visited(context, cat, now)
+local function is_visited(context, animal, now)
   return vim.iter(context.agents):any(function(agent)
-    return agent.spot ~= nil and agent.spot.beside == cat.id and step_end_before(agent, now) == nil
+    return agent.spot ~= nil
+      and agent.spot.beside == animal.id
+      and step_end_before(agent, now) == nil
   end)
 end
 
---- Has the cat keep its pose and its place up to `now`; the time its step has
---- left, and the time it waits before it looks for an activity, are not used
---- up meanwhile.
+--- Has the animal keep its pose and its place up to `now`; the time its step
+--- has left, and the time it waits before it looks for an activity, are not
+--- used up meanwhile.
 ---
----@param cat aineo.office_scene.Performer
+---@param animal aineo.office_scene.Performer
 ---@param now number
-local function hold_still(cat, now)
-  local held_for = now - cat.clock
-  cat.arrived_at = cat.arrived_at and cat.arrived_at + held_for
-  cat.looks_for_life_at = cat.looks_for_life_at and cat.looks_for_life_at + held_for
-  cat.clock = now
+local function hold_still(animal, now)
+  local held_for = now - animal.clock
+  animal.arrived_at = animal.arrived_at and animal.arrived_at + held_for
+  animal.looks_for_life_at = animal.looks_for_life_at and animal.looks_for_life_at + held_for
+  animal.clock = now
 end
 
---- Brings the cat up to `now`: it picks the activity of its life when it has
---- none, and plays it; while an agent is beside it, or on its way to be, it
---- holds still.
+--- Brings the animal up to `now`: it picks the activity of its life when it
+--- has none, and plays it; while an agent is beside it, or on its way to be,
+--- it holds still.
 ---
 ---@param context aineo.office_scene.DirectorContext
----@param cat aineo.office_scene.Performer
+---@param animal aineo.office_scene.Performer
 ---@param now number
-local function bring_cat_up_to(context, cat, now)
-  cat.steps_begun = 0
-  if is_visited(context, cat, now) then
-    hold_still(cat, now)
+local function bring_animal_up_to(context, animal, now)
+  animal.steps_begun = 0
+  if is_visited(context, animal, now) then
+    hold_still(animal, now)
     return
   end
-  local waiting = cat.looks_for_life_at ~= nil and cat.looks_for_life_at > now
-  if not cat.activity and not waiting then
-    start_next_activity(context, cat, now)
+  local waiting = animal.looks_for_life_at ~= nil and animal.looks_for_life_at > now
+  if not animal.activity and not waiting then
+    start_next_activity(context, animal, now)
   end
-  if cat.activity then
-    bring_up_to(context, cat, now)
+  if animal.activity then
+    bring_up_to(context, animal, now)
   end
 end
 
@@ -598,7 +611,7 @@ function M.new_director(pack, layout, random)
     pack = pack,
     lives = random_life.index(pack),
     agents = {},
-    cats = {},
+    animals = {},
     by_id = {},
     moved_in_a_row = 0,
     things = things.new_register(pack.things),
@@ -611,7 +624,7 @@ function M.new_director(pack, layout, random)
   local known = {}
   ---@type aineo.office_scene.Performer[]
   local placed = {}
-  local cats_arrived = false
+  local animals_arrived = false
 
   local director = {}
 
@@ -631,12 +644,12 @@ function M.new_director(pack, layout, random)
       present[agent.id] = true
       table.insert(context.agents, performer)
     end
-    if not cats_arrived then
-      context.cats = performers.new_cats(context, now)
-      for _, cat in ipairs(context.cats) do
-        context.by_id[cat.id] = cat
+    if not animals_arrived then
+      context.animals = performers.new_animals(context, now)
+      for _, animal in ipairs(context.animals) do
+        context.by_id[animal.id] = animal
       end
-      cats_arrived = true
+      animals_arrived = true
     end
     placed = {}
     for index, agent in ipairs(agents) do
@@ -649,7 +662,9 @@ function M.new_director(pack, layout, random)
         )
       then
         performer.wanted_name = name
-        if goes_on_with_its_break(performer, previous_states[agent.id]) then
+        if encounters.is_frightened(performer) then
+          performer.plays_wanted_after_steps = nil
+        elseif goes_on_with_its_break(performer, previous_states[agent.id]) then
           performer.plays_wanted_after_steps = true
         else
           play(context, performer, name, WANTED, performer.clock)
@@ -662,12 +677,13 @@ function M.new_director(pack, layout, random)
         table.insert(placed, performer)
       end
     end
-    for _, cat in ipairs(context.cats) do
-      bring_cat_up_to(context, cat, now)
-      if cat.column then
-        table.insert(placed, cat)
+    for _, animal in ipairs(context.animals) do
+      bring_animal_up_to(context, animal, now)
+      if animal.column then
+        table.insert(placed, animal)
       end
     end
+    encounters.meet(context, now, make_play)
     for _, thing in ipairs(context.things.all()) do
       reactions.send_cleaner_to(context, thing, now, nil, make_play)
     end
@@ -696,7 +712,7 @@ function M.new_director(pack, layout, random)
   function director.activities_played()
     local played = {}
     for id, performer in pairs(known) do
-      played[id] = performer.activity
+      played[id] = not encounters.is_frightened(performer) and performer.activity or nil
     end
     return played
   end
@@ -716,9 +732,9 @@ function M.new_director(pack, layout, random)
       relocation.move_into_layout(context, performer)
       resume_step(context, performer)
     end
-    for _, cat in ipairs(context.cats) do
-      relocation.move_into_layout(context, cat)
-      resume_step(context, cat)
+    for _, animal in ipairs(context.animals) do
+      relocation.move_into_layout(context, animal)
+      resume_step(context, animal)
     end
     placed = vim.tbl_filter(function(performer)
       return performer.column ~= nil

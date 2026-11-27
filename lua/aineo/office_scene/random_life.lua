@@ -2,12 +2,16 @@
 --- over and its state goes on. It picks, by chance, among the activities of
 --- the pack whose `during` names its state, never the one it has just played.
 ---
---- The cat has no state; the activities of its life name `always`.
+--- An animal — a cat, a mouse — has no state; the activities of its life name
+--- it in their `who` and name `always` in their `during`.
 
 local M = {}
 
---- The `during` the cat's activities name.
+--- The `during` the animals' activities name.
 M.ALWAYS = 'always'
+
+--- The `who` of the agents' activities.
+local AGENTS = 'agents'
 
 ---@class aineo.office_scene.Life
 ---@field name string the activity's name
@@ -15,23 +19,25 @@ M.ALWAYS = 'always'
 
 ---@class aineo.office_scene.Lives
 ---@field agents aineo.office_scene.Life[] the activities agents may pick, by name
----@field cat aineo.office_scene.Life[] the activities the cat may pick, by name
+---@field animals table<string, aineo.office_scene.Life[]> by the kind of animal their `who` names, the activities it may pick, by name
 
 --- The activities of `pack` that may be picked at random, for the agents and
---- for the cat, each list in the order of the activities' names so that a
---- random source picks the same activity on every run.
+--- for each kind of animal, each list in the order of the activities' names
+--- so that a random source picks the same activity on every run.
 ---
 ---@param pack aineo.office_pack.Pack
 ---@return aineo.office_scene.Lives
 function M.index(pack)
   local names = vim.tbl_keys(pack.activities)
   table.sort(names)
-  local lives = { agents = {}, cat = {} }
+  local lives = { agents = {}, animals = {} }
   for _, name in ipairs(names) do
     local activity = pack.activities[name]
     if activity.during then
-      local who = activity.who == 'cat' and lives.cat or lives.agents
-      table.insert(who, { name = name, activity = activity })
+      local who = activity.who or AGENTS
+      local list = who == AGENTS and lives.agents or lives.animals[who] or {}
+      lives.animals[who] = who ~= AGENTS and list or nil
+      table.insert(list, { name = name, activity = activity })
     end
   end
   return lives
