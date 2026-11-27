@@ -7121,8 +7121,8 @@ the engine knows no mouse and no cat, only what the pack says:
    ends by its own last step, when the pack gives it a time, sends it back
    too.
 
-The default pack's mouse lives in a hole in the foot of the wall, left of the
-first desk: it stays deep in it for 40 to 80 seconds (6), peeks out of it for
+The default pack's mouse lives in a hole in the foot of the wall, beside the
+printer: it stays deep in it for 40 to 80 seconds (6), peeks out of it for
 3 to 6 (3), and ventures out (1), peeking, scurrying to a crumb near the
 hole, sniffing and nibbling, and going back in, about once every few
 minutes. The cat, awake, chases it within 20 cells, runs after it as it runs
