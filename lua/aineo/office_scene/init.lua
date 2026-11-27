@@ -8,8 +8,9 @@
 --- Once an activity is over, an agent picks the next at random, alone or with
 --- partners (`random_life.lua`, `next_activity.lua`); steps leave things on
 --- the floor that upset the agents near them and that an idle agent cleans up
---- (`things.lua`, `reactions.lua`); and a cat has a life of its own
---- (`performers.lua`).
+--- (`things.lua`, `reactions.lua`); the animals, a cat, a mouse, have lives
+--- of their own (`performers.lua`); and a character out on the floor is
+--- chased, or feared, by those the pack says (`encounters.lua`).
 ---
 --- Its picture is rows of text and the highlight of their parts, painted on a
 --- canvas of cells that hold two pixels each (`canvas.lua`): the floor, the

@@ -10,8 +10,8 @@ local random_life = require('aineo.office_scene.random_life')
 local M = {}
 
 --- The characters that could join `performer` in `activity`: the other
---- agents, or the other cats, placed on the plan, in a state the activity
---- names.
+--- agents, or the other animals of its kind, placed on the plan, in a state
+--- the activity names.
 ---
 ---@param context aineo.office_scene.DirectorContext
 ---@param performer aineo.office_scene.Performer
@@ -20,12 +20,13 @@ local M = {}
 local function possible_partners(context, performer, activity)
   return vim.tbl_filter(function(other)
     return other ~= performer
+      and performers.are_of_a_company(performer, other)
       and other.column ~= nil
       and vim.list_contains(activity.during, other.state)
       and other.playing ~= performers.INTERLUDE
       and other.activity ~= activity
       and (other.party == nil or other.looks_for_life_at ~= nil)
-  end, performer.kind == performers.CAT and context.cats or context.agents)
+  end, performers.is_agent(performer) and context.agents or context.animals)
 end
 
 --- Whether the plan has the spots for `activity`: as many open spots as
@@ -39,7 +40,7 @@ end
 local function has_the_spots_for(context, performer, activity)
   local needed = activity.players
   for _, step in ipairs(activity.steps) do
-    if following.is_followed_by(step) and not following.nearest_walker(context, performer) then
+    if following.is_followed_by(step) and not following.target_of(context, performer, step) then
       return false
     end
     if step.at then
@@ -75,7 +76,7 @@ end
 ---@return aineo.office_scene.Performer[]|nil partners
 function M.choose(context, performer)
   local life = random_life.pick(
-    performer.kind == performers.CAT and context.lives.cat or context.lives.agents,
+    performers.is_agent(performer) and context.lives.agents or context.lives.animals[performer.kind],
     performer.state,
     performer.activity_name,
     function(candidate)
