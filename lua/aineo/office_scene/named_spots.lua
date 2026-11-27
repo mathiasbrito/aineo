@@ -9,7 +9,9 @@
 --- `anywhere` is a floor cell at random; `an_empty_desk` a desk no agent has;
 --- `an_idle_agents_desk` the desk of another agent in the state `idle`;
 --- `next_to_an_agent` a cell beside another agent who stands still,
---- `next_to_the_cat` a cell beside a cat that stands still;
+--- `next_to_the_cat` a cell beside a cat that stands still,
+--- `next_to_the_one_it_chases` a cell beside the one the character last
+--- chased, standing still;
 --- `a_subagents_screen` the plan's spots of that name that face the desks of
 --- the subagents, and `its_desks_end` the one that faces the agent's own desk;
 --- `away_from_what_scared_it` a floor cell just out of reach of what scared a
@@ -47,6 +49,9 @@ local NEXT_TO_THE_CAT = 'next_to_the_cat'
 
 --- The kind of the animals `next_to_the_cat` is beside.
 local CAT = 'cat'
+
+--- The name of the cells beside the one a character chased.
+local NEXT_TO_THE_ONE_IT_CHASES = 'next_to_the_one_it_chases'
 
 --- The name of the cells a character that has taken fright runs to.
 local AWAY_FROM_WHAT_SCARED_IT = 'away_from_what_scared_it'
@@ -278,7 +283,8 @@ local function cells_others_hold(world, character)
 end
 
 --- How many cells beyond the reach of what scared it a character that takes
---- fright runs to at most.
+--- fright keeps at least, and how many more it may run.
+local FLEE_ROOM = 2
 local FLEE_MARGIN = 3
 
 --- The offsets across, from the cell of what scared a character, of the
@@ -304,10 +310,11 @@ local function ring_offsets(inner, outer, down)
   return offsets
 end
 
---- The floor cells, other than those other characters hold, just out of the
---- reach of what scared `character`: further from it than its reach, by
---- `FLEE_MARGIN` cells at most, counted in a straight line; each faces the
---- one that scared it. None for a character that has not taken fright.
+--- The floor cells, other than those other characters hold, out of the reach
+--- of what scared `character`: further from it than its reach and `FLEE_ROOM`
+--- cells more, by `FLEE_MARGIN` cells at most, counted in a straight line;
+--- each faces the one that scared it. None for a character that has not taken
+--- fright.
 ---
 ---@param world aineo.office_scene.SpotWorld
 ---@param character table
@@ -319,10 +326,11 @@ local function cells_away_from_what_scared_it(world, character)
   end
   local layout, held = world.layout, cells_others_hold(world, character)
   local from_column, from_row = math.floor(fright.of.column + 0.5), math.floor(fright.of.row + 0.5)
-  local outer = fright.within + FLEE_MARGIN
+  local inner = fright.within + FLEE_ROOM
+  local outer = inner + FLEE_MARGIN
   local found = {}
   for down = -outer, outer do
-    for _, across in ipairs(ring_offsets(fright.within, outer, down)) do
+    for _, across in ipairs(ring_offsets(inner, outer, down)) do
       local column, row = from_column + across, from_row + down
       local key = row * layout.width + column
       if layout.is_walkable(column, row) and not held[key] then
@@ -333,6 +341,19 @@ local function cells_away_from_what_scared_it(world, character)
     end
   end
   return found
+end
+
+--- The cells beside the one `character` last chased (`encounters.lua`),
+--- when that one stands still; none for a character that has chased no one.
+---
+---@param world aineo.office_scene.SpotWorld
+---@param character table
+---@return aineo.office_scene.Spot[]
+local function cells_beside_the_one_it_chases(world, character)
+  if not character.chasing then
+    return {}
+  end
+  return cells_beside(world, character, { character.chasing }, NEXT_TO_THE_ONE_IT_CHASES)
 end
 
 --- The spot `beside_desk` nearest to `desk`, counting cells across and down;
@@ -442,6 +463,7 @@ local KNOWN_SPOTS = {
   next_to_an_agent = cells_beside_agents,
   next_to_the_cat = cells_beside_cats,
   away_from_what_scared_it = cells_away_from_what_scared_it,
+  next_to_the_one_it_chases = cells_beside_the_one_it_chases,
 }
 
 --- The spots named `name`, whoever has them: those of the plan, and the

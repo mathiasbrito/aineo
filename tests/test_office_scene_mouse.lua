@@ -15,14 +15,12 @@ local BLUE = '#0000ff'
 --- is written.
 local WIDTH, HEIGHT = 22, 2
 
---- The aisle: the mouse's hole at its left end, a spot the cat stares at the
---- hole from, a crumb, a desk, a spot aside and the cat's basket at its right
---- end, and a wall after it.
-local AISLE = '# plan\n \n ' .. (' '):rep(WIDTH) .. '\n hgw.......c.s....a..n#\n'
+--- The aisle: the mouse's hole at its left end, a crumb, a desk, a spot aside
+--- and the cat's basket at its right end, and a wall after it.
+local AISLE = '# plan\n \n ' .. (' '):rep(WIDTH) .. '\n h.w.......c.s....a..n#\n'
 
 local AISLE_LEGEND = {
   h = { spot = 'hole' },
-  g = { spot = 'stare' },
   w = { spot = 'away' },
   c = { spot = 'crumb' },
   s = { spot = 'desk', sitting = true },
@@ -153,7 +151,7 @@ local function column_of(cell)
 end
 
 --- The activities of a cat that chases the mouse back into its hole and then
---- stares at the hole for three seconds, and curls up in its basket otherwise;
+--- stares at it from beside it for three seconds, and curls up in its basket otherwise;
 --- its pose in the basket is `basket_pose`. The mouse goes out to the crumb for
 --- twenty seconds.
 ---
@@ -166,7 +164,7 @@ local function chase_activities(basket_pose)
     chase = {
       steps = {
         { follow = 'the_one_it_chases', runs = true, for_seconds = 30 },
-        { at = 'stare', for_seconds = 3 },
+        { at = 'next_to_the_one_it_chases', for_seconds = 3 },
       },
     },
     curl_up = {

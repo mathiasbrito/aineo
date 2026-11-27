@@ -19,6 +19,7 @@ local KNOWN_SPOTS = {
   next_to_an_agent = true,
   next_to_the_cat = true,
   away_from_what_scared_it = true,
+  next_to_the_one_it_chases = true,
 }
 
 --- The steps from one cell to the next.

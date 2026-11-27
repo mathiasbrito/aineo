@@ -131,6 +131,8 @@ return {
         sleeping = { art = { 'crew', 'crew_visor_sleep' }, effect = 'sleeping_z', rises = { -1 } },
         spinning = { art = { 'crew_spinning' }, effect = 'spin_swirl', screen = 'screen_cursor' },
         standing = { art = { 'crew', 'crew_visor_front', 'bean_legs_stand' } },
+        frightened = { like = 'standing', rises = { 0, 2, 4, 5, 5, 4, 2, 1, 0, 0 } },
+        cowering = { like = 'standing', effect = 'fright' },
         startled = {
           art = { 'crew_jumping', 'crew_visor_startled', 'chips_flying' },
           effect = 'interrupted_marks',
@@ -250,6 +252,8 @@ return {
         sleeping = { art = { 'bot', 'bot_lens_sleep' }, effect = 'sleeping_z', rises = { -1 } },
         spinning = { art = { 'bot_spinning' }, effect = 'spin_swirl', screen = 'screen_cursor' },
         standing = { art = { 'bot', 'bot_lens_front', 'bean_legs_stand' } },
+        frightened = { like = 'standing', rises = { 0, 2, 4, 5, 5, 4, 2, 1, 0, 0 } },
+        cowering = { like = 'standing', effect = 'fright' },
         startled = {
           art = { 'bot_jumping', 'bot_lens_startled', 'chips_flying' },
           effect = 'interrupted_marks',
@@ -313,6 +317,7 @@ return {
         sleeping = { art = { 'starhare_sleep' }, effect = 'cat_sleeping' },
         sleeping_on_a_seat = { art = { 'starhare_sleep_on_a_seat' }, effect = 'cat_sleeping' },
         standing = { art = { 'starhare_sit' } },
+        staring = { like = 'standing' },
         walking = { art = { 'starhare_walk' } },
         washing = { art = { 'starhare_wash' } },
       },
