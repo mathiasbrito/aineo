@@ -1,13 +1,14 @@
 -- The default office: the approved mock's art, converted.
 -- An agent is a jelly bean. The wall carries a door, a whiteboard, a file cabinet, a bin
 -- under a clock, a coffee machine, a printer under a calendar and, as the room allows, a
--- window, a water cooler, plants, a bookshelf, a picture and a fish tank. Rows of desks
+-- window, a water cooler, plants, a bookshelf, a picture and a fish tank, and a mouse hole
+-- in its foot, where a mouse lives that the cat chases and the agents fear. Rows of desks
 -- with monitors fill the height; a lounge with a three-seat sofa lies beside the first
 -- desk, another in the strip at the bottom of a tall room, with a table-tennis table.
 return {
   format = 1,
   name = 'default',
-  about = 'The default office: beans at desks and on sofas, a whiteboard, a file cabinet, a coffee machine, a printer, a cat.',
+  about = 'The default office: beans at desks and on sofas, a whiteboard, a file cabinet, a coffee machine, a printer, a cat, and a mouse in a hole in the wall that the cat chases and the beans run from.',
   author = 'aineo',
   based_on = false,
 
@@ -77,6 +78,7 @@ return {
   characters = {
     agent = {
       colours = { '#a6e3a1', '#89b4fa', '#fab387', '#cba6f7', '#f9e2af', '#94e2d5', '#f5c2e7', '#b4befe' },
+      scared_of = { mouse = { within = 10, play = 'run_from_the_mouse' } },
       poses = {
         asking_a_question = { like = 'asking_permission', effect = 'question_mark' },
         asking_permission = {
@@ -145,6 +147,8 @@ return {
         sleeping = { art = { 'bean', 'bean_face_sleep' }, effect = 'sleeping_z', rises = { -1 } },
         spinning = { art = { 'bean_spinning' }, effect = 'spin_swirl', screen = 'screen_cursor' },
         standing = { art = { 'bean', 'bean_face_front', 'bean_legs_stand' } },
+        frightened = { like = 'standing', rises = { 0, 2, 4, 5, 5, 4, 2, 1, 0, 0 } },
+        cowering = { like = 'standing', effect = 'fright' },
         startled = {
           art = { 'bean_jumping', 'bean_face_startled', 'papers_flying' },
           effect = 'interrupted_marks',
@@ -194,16 +198,33 @@ return {
     },
     cat = {
       colours = { '#a5adcb' },
+      chases = {
+        mouse = { within = 20, play = 'chase_the_mouse', the_one_chased_plays = 'run_back_into_the_hole' },
+      },
       how_many = 1,
       poses = {
         purring = { art = { 'cat_sit' }, effect = 'purring' },
         rubbing = { art = { 'cat_rub' }, effect = 'purring' },
         sitting_on_a_desk = { art = { 'cat_sit_on_a_desk' } },
-        sleeping = { art = { 'cat_sleep' }, effect = 'cat_sleeping' },
-        sleeping_on_a_seat = { art = { 'cat_sleep_on_a_seat' }, effect = 'cat_sleeping' },
+        sleeping = { art = { 'cat_sleep' }, effect = 'cat_sleeping', asleep = true },
+        sleeping_on_a_seat = { art = { 'cat_sleep_on_a_seat' }, effect = 'cat_sleeping', asleep = true },
         standing = { art = { 'cat_sit' } },
+        staring = { like = 'standing' },
         walking = { art = { 'cat_walk' } },
         washing = { art = { 'cat_wash' } },
+      },
+    },
+    mouse = {
+      colours = { '#bcc0cc' },
+      how_many = 1,
+      lives_in = 'mouse_hole',
+      poses = {
+        hiding = { art = { 'mouse_hiding' } },
+        nibbling = { art = { 'mouse_nibble' } },
+        peeking = { art = { 'mouse_peeking' } },
+        sniffing = { art = { 'mouse_sniff' } },
+        standing = { art = { 'mouse_sniff' } },
+        walking = { art = { 'mouse_walk' } },
       },
     },
   },
@@ -245,6 +266,13 @@ return {
       colour = '#cdd6f4',
       place = 'above_right',
       seconds_per_frame = 0.1667,
+    },
+    fright = {
+      text = { '!', '!!' },
+      colour = 'warning',
+      place = 'above',
+      seconds_per_frame = 0.25,
+      bold = true,
     },
     error_symbols = {
       text = { '#@!', '@!#', '!#@' },
@@ -375,6 +403,8 @@ return {
       D = { piece = 'door', in_use = 'door_open' },
       E = { spot = 'its_desks_end' },
       G = { piece = 'corner_plant' },
+      h = { piece = 'mouse_hole', spot = 'mouse_hole' },
+      k = { spot = 'near_the_mouse_hole' },
       K = { piece = 'wall_clock', shows = 'time' },
       L = { piece = 'floor_lamp' },
       M = { piece = 'coffee_machine', in_use = 'coffee_machine_brew_once', in_use_once = true },
@@ -752,6 +782,58 @@ return {
         { pose = 'grumbling', for_seconds = 1.5 },
         { at = 'beside_desk', pose = 'standing', for_seconds = { 0, 0 } },
       },
+    },
+    run_from_the_mouse = {
+      about = 'Takes fright at the mouse come near, whatever it is doing, and runs away from it until the mouse is back in its hole; the status list still says what its state asks for.',
+      label = 'runs from the mouse',
+      steps = {
+        { pose = 'frightened', effect = 'fright', for_seconds = 0.8 },
+        { at = 'away_from_what_scared_it', pose = 'cowering', runs = true },
+      },
+    },
+    chase_the_mouse = {
+      about = 'The cat, awake, sees the mouse out of its hole, chases it back in at a run, and sits at the hole staring at it.',
+      label = 'chases the mouse',
+      who = 'cat',
+      steps = {
+        { follow = 'the_one_it_chases', runs = true, for_seconds = { 4, 6 } },
+        { at = 'next_to_the_one_it_chases', pose = 'staring', for_seconds = { 3, 5 } },
+      },
+    },
+    stay_in_the_hole = {
+      about = 'The mouse stays deep in its hole, out of sight.',
+      label = 'stays in its hole',
+      who = 'mouse',
+      during = { 'always' },
+      chance = 6,
+      steps = { { at = 'mouse_hole', pose = 'hiding', for_seconds = { 40, 80 } } },
+    },
+    peek_out_of_the_hole = {
+      about = 'The mouse peeks out of its hole for a few seconds, still inside it.',
+      label = 'peeks out of its hole',
+      who = 'mouse',
+      during = { 'always' },
+      chance = 3,
+      steps = { { at = 'mouse_hole', pose = 'peeking', for_seconds = { 3, 6 } } },
+    },
+    venture_out_of_the_hole = {
+      about = 'The mouse peeks out, scurries a little way onto the floor, sniffs, nibbles a crumb, and goes back in.',
+      label = 'ventures out of its hole',
+      who = 'mouse',
+      during = { 'always' },
+      chance = 1,
+      steps = {
+        { at = 'mouse_hole', pose = 'peeking', for_seconds = { 1, 2 } },
+        { at = 'near_the_mouse_hole', pose = 'sniffing', for_seconds = { 2, 4 } },
+        { pose = 'nibbling', for_seconds = { 2, 3 } },
+        { at = 'mouse_hole', pose = 'hiding', for_seconds = { 0, 0 } },
+      },
+    },
+    run_back_into_the_hole = {
+      about = 'The mouse, chased by the cat, runs back into its hole and stays there a while.',
+      label = 'runs back into its hole',
+      who = 'mouse',
+      steps = { { at = 'mouse_hole', pose = 'hiding', runs = true, for_seconds = { 10, 20 } } },
     },
     wander_the_aisles = {
       about = 'The cat walks somewhere and sits down for a moment.',

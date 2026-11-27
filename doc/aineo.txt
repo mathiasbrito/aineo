@@ -4291,7 +4291,10 @@ keeps the tab's claim, and the next start takes it up again (|aineo-tabs|).
 			numbered, with the activity the pack maps to it and
 			what it looks like, or the state it falls back to and
 			what that draws; then the pack's custom triggers, in
-			the order they are tried (|aineo-office-packs|). The
+			the order they are tried (|aineo-office-packs|); then
+			what its characters do of their own: the life of each
+			animal, and whom each character chases and is scared
+			of (|aineo-office-mouse|). The
 			pack is the one named, or, with no name, the one
 			`office.pack` names (the first of a list). A pack
 			that is not found is told, with one error, and no
@@ -6463,22 +6466,33 @@ needed but `format` and `name`, when the pack is based on another.
 
                                                      *aineo-office-characters*
 Characters and poses ~
-`characters` holds `agent`, `subagent` and `cat`. A character has:
+`characters` holds `agent`, `subagent`, `cat` and `mouse`. A character has:
 
 Field	Default	Means ~
 `colours`	one grey	a list of `#rrggbb`, taken in turn: the art
 		names them `agent`, `agent_light`, `agent_shade` and
 		`agent_blush` (|aineo-office-art|)
 `poses`	none	the character's poses, by name
-`like`	none	another kind (`agent`, `subagent`, `cat`) it takes the poses
-		and colours of unless it gives its own
-`how_many`	`1`	for the cat: how many there are, at most 4
+`like`	none	another kind (`agent`, `subagent`, `cat`, `mouse`) it
+		takes the poses and colours of unless it gives its own
+`how_many`	`1`	for the cat and the mouse: how many there are, at
+		most 4
+`lives_in`	none	the name of the spot it is at home in: while it rests
+		there it is out of sight, and nothing reacts to it
+		(|aineo-office-mouse|)
+`chases`	none	by the kind it chases, `within` (cells) and `play`
+		(an activity), and `the_one_chased_plays` (an activity
+		the chased one plays) (|aineo-office-mouse|)
+`scared_of`	none	by the kind it is scared of, `within` (cells) and
+		`play` (an activity) (|aineo-office-mouse|)
 
 A character takes the colours and poses of the character of its kind in the
 pack it is based on, or of the kind it is `like`, and lays its own over them:
-its colours whole, its poses name by name. A subagent that is like nothing is
-like the agent when no pack it is based on has a subagent (if one has, that
-subagent is taken); a pack that names no cat has none. The agent needs poses
+its colours whole, its poses name by name; `how_many`, `lives_in`, `chases`
+and `scared_of` it takes whole unless it gives its own. A subagent that is
+like nothing is like the agent when no pack it is based on has a subagent (if
+one has, that subagent is taken); a pack that names no cat has none, and one
+that names no mouse has none. The agent needs poses
 `standing` and `walking`: the engine uses them between steps. Every other pose
 is named by the steps that take it (|aineo-office-steps|), by any name of
 lowercase words joined by `_`.
@@ -6528,6 +6542,8 @@ Field	Default	Means ~
 `rises`	none	pixels the pose lifts the character by, one number for
 		each frame of the first layer, one after the other from
 		the moment the pose begins; negative numbers sink
+`asleep`	`false`	a character in the pose notices nothing: it chases no
+		one (|aineo-office-mouse|)
 >lua
     typing_code = {
       art = { 'bean_seated', 'bean_face_side', 'bean_hands_fast' },
@@ -6785,7 +6801,7 @@ Field	Default	Means ~
 		office states` shows it
 `label`	none	the words the status list says while a character plays
 		it; without one, the state's own words
-`who`	`'agents'`	`'agents'` or `'cat'`
+`who`	`'agents'`	`'agents'`, `'cat'` or `'mouse'`
 `during`	none	the states, `always` among them, in which a character
 		may pick the activity at random
 		(|aineo-office-random-life|)
@@ -6808,7 +6824,8 @@ An activity is played because a state asks for it
 (|aineo-office-pack-states|), because a trigger names it
 (|aineo-office-triggers|), because an agent with nothing to do picks it at
 random (|aineo-office-random-life|), or because a thing or a step names it
-(|aineo-office-things|, |aineo-office-cat|). One that none of these reaches is
+(|aineo-office-things|, |aineo-office-cat|), or because a character chases
+or fears another (|aineo-office-mouse|). One that none of these reaches is
 never played.
 
                                                          *aineo-office-steps*
@@ -6836,9 +6853,12 @@ Field	Default	Means ~
 		character's feet as the step ends
 `remove`	none	a thing taken away from the cell the character stands
 		on as the step ends
-`follow`	none	`'someone_walking'`, the only name there is (the
-		check tells another): the character trails the
-		nearest one on the move
+`follow`	none	`'someone_walking'`: the character trails the
+		nearest one on the move; `'the_one_it_chases'`: the
+		one it began to chase (|aineo-office-mouse|); the
+		check tells another name
+`runs`	`false`	the character runs, twice as fast as it walks, on its
+		way to the step's spot or after the one it follows
 
 How an agent plays an activity: it takes the steps in order. For a step it
 goes to the nearest spot called `at` that no other agent has taken, walking
@@ -6906,6 +6926,12 @@ The names aineo knows without any legend:
 `next_to_an_agent`	a cell beside another agent who stands still
 `next_to_the_cat`	a cell beside a cat that stands still, facing it,
 	which then keeps its pose and its place until the agent's step is over
+`next_to_the_one_it_chases`	a cell beside the one the character last
+	chased, facing it, when that one stands still (|aineo-office-mouse|)
+`away_from_what_scared_it`	a floor cell no other character holds, out of
+	the reach of what scared the character by two to five cells, in a
+	straight line, facing it; the nearest by walking
+	(|aineo-office-mouse|)
 `a_subagents_screen`	the spots of the plan of that name that face a
 	subagent's desk (|aineo-office-desks|), the nearest on the desk's row
 	that has it in front of it: where its screen is looked at from; the
@@ -7025,8 +7051,9 @@ activities at random, as agents do, the ones whose `during` names `always`
 (weighted by `chance`, never the one it has just played). It takes no place
 among the agents, so it has no desk, no monitor and no row in the status list,
 and its colour goes by its number among the cats. A cat's step may `follow =
-'someone_walking'`, the only name there is: the cat trails the
-nearest character on the move for `for_seconds` or until it stops. A cat
+'someone_walking'`: the cat trails the nearest character on the move for
+`for_seconds` or until it stops (`'the_one_it_chases'` is for a chase,
+|aineo-office-mouse|). A cat
 needs at least one activity with a spot to come into the office: it is placed
 by that, and a cat whose every activity follows someone is never placed.
 
@@ -7053,6 +7080,84 @@ the agent and the agent leaves, if the pack says so by `the_one_moved_plays`.
       steps = {
         { at = 'sofa', pose = 'sleeping_on_a_seat', for_seconds = { 30, 90 },
           even_if_taken = true, the_one_moved_plays = 'leave_in_a_huff' },
+      },
+    },
+<
+
+                                                         *aineo-office-mouse*
+The mouse, the chase and the fright ~
+`characters.mouse` draws a mouse, `how_many` of them (at most 4), once the
+pack has activities with `who = 'mouse'`. Like the cat it has no state and
+plays its activities at random, those whose `during` names `always`
+(|aineo-office-cat|). It lives in the spot its `lives_in` names: while it has
+come to rest there it is out of sight of the others, and nothing reacts to
+it, whatever pose it holds; once it walks away from it, it is out on the
+floor. A mouse whose `lives_in` names a spot the floor lacks is not drawn: the
+check tells it when the pack describes the mouse itself, and says nothing
+when the mouse comes from the pack it is based on and the pack's own floor
+has no room for it, as the space station's has none (|aineo-office-check|).
+
+A character of any kind may chase, or fear, the characters of another kind
+out on the floor, by `chases` and `scared_of` (|aineo-office-characters|);
+the engine knows no mouse and no cat, only what the pack says:
+
+1. One that chases a kind, holds no `asleep` pose, is not playing something
+   it was made to play, and comes within `within` cells of one out on the
+   floor, in a straight line, drops what it is doing and plays the chase's
+   `play`; the one chased plays `the_one_chased_plays`, if the pack names
+   it. A step of the chase that follows `the_one_it_chases` runs after it
+   until it stops, and `next_to_the_one_it_chases` is the cell beside it.
+2. One that is scared of a kind and comes within `within` cells of one out
+   on the floor takes fright, whatever it is doing, working too, and plays
+   the scare's `play`; a step of it that goes `away_from_what_scared_it`
+   runs to a cell out of reach. It remembers what it was doing.
+3. Once the one it fears is back home, by its own choice or chased there, it
+   goes back to what it was doing: the activity it picked at random, if it
+   was playing one alone and nothing it is asked for has changed; otherwise
+   the activity its state asks for by then, the state having changed or not.
+   While it is frightened the status list says what its state asks for, not
+   the fright, so the office never says an agent does something else than
+   what Claude does; a new state waits until it goes back. A fright that
+   ends by its own last step, when the pack gives it a time, sends it back
+   too.
+
+The default pack's mouse lives in a hole in the foot of the wall, left of the
+first desk: it stays deep in it for 40 to 80 seconds (6), peeks out of it for
+3 to 6 (3), and ventures out (1), peeking, scurrying to a crumb near the
+hole, sniffing and nibbling, and going back in, about once every few
+minutes. The cat, awake, chases it within 20 cells, runs after it as it runs
+back into the hole (`run_back_into_the_hole`), and sits beside the hole
+staring at it for 3 to 5 seconds before it goes back to its own life. The
+agents and the subagents are scared of it within 10 cells: they start, show
+`!` over their heads, run out of reach (`run_from_the_mouse`), and go back
+once it is home.
+>lua
+    characters = {
+      agent = { scared_of = { mouse = { within = 10,
+                                        play = 'run_from_the_mouse' } } },
+      cat = {
+        chases = {
+          mouse = { within = 20, play = 'chase_the_mouse',
+                    the_one_chased_plays = 'run_back_into_the_hole' },
+        },
+      },
+      mouse = { lives_in = 'mouse_hole', poses = { … } },
+    },
+    activities = {
+      chase_the_mouse = {
+        who = 'cat',
+        steps = {
+          { follow = 'the_one_it_chases', runs = true,
+            for_seconds = { 4, 6 } },
+          { at = 'next_to_the_one_it_chases', pose = 'staring',
+            for_seconds = { 3, 5 } },
+        },
+      },
+      run_from_the_mouse = {
+        steps = {
+          { pose = 'frightened', effect = 'fright', for_seconds = 0.8 },
+          { at = 'away_from_what_scared_it', pose = 'cowering', runs = true },
+        },
       },
     },
 <
@@ -7165,9 +7270,12 @@ its whole path, and its last message goes on (`…; at most one is taken`):
 A problem in art is told at its row of the art file, one in a floor plan at
 its row of `floor.txt`, and a spot the floor lacks at the step that goes to it
 or, for an activity the pack takes from the pack it is based on, at the pack's
-`floor`. A piece, an effect, a pose, an activity or a state with a problem is
-left out of the pack, so that the one of its name in the pack it is based on
-shows through. A pack that checks clean is told so, once.
+`floor`; an activity of a cat or a mouse the pack does not draw is not told.
+A mouse, or any character, whose `lives_in` the floor lacks is told at
+`characters` when the pack describes it itself (|aineo-office-mouse|). A
+piece, an effect, a pose, an activity or a state with a problem is left out of
+the pack, so that the one of its name in the pack it is based on shows
+through. A pack that checks clean is told so, once.
 
                                                           *aineo-office-tiny*
 A complete small pack ~
@@ -7497,6 +7605,8 @@ every letter its piece and its spot:
     X i j     the table-tennis table, in_use = 'table_tennis_playing', and
               the spot table_tennis at its two ends, facing each other
     l L       a ceiling lamp, a floor lamp
+    h k       the mouse hole in the baseboard, the spot mouse_hole the
+              mouse lives in; the spot near_the_mouse_hole, its crumb
 <
 
 A thing on the wall and a spot on the floor below it go together: the piece
@@ -7530,6 +7640,10 @@ pixel wide and two tall):
     table_tennis            26 x 9      table_tennis_playing, 24 frames
     cat_*                   about 11x6  the cat's poses; cat_mess 4 x 2,
                                         cat_puddle 6 x 3
+    mouse_hole              5 x 4       the arch in the baseboard, dark
+    mouse_*                 about 8x3   the mouse's poses: peeking (5 x 3,
+                                        in the hole), walk, sniff, nibble;
+                                        hiding, one clear pixel
 <
 
 What each state plays. The agents' activities, each with the spot and pose it
@@ -7600,7 +7714,9 @@ among `drum_its_fingers_and_wait` (3), `look_at_its_watch_and_wait` (2) and
 `glance_at_the_door_and_wait` (2), each with the hand up. The cat's life and
 the mess are in |aineo-office-cat| and |aineo-office-things|: `mess` and
 `puddle` are the two things, each upsetting agents within 40 cells, who play
-`grumble`, and cleaned by `clean_up_the_mess` and `mop_up_the_puddle`.
+`grumble`, and cleaned by `clean_up_the_mess` and `mop_up_the_puddle`. The
+mouse in its hole, the cat's chase and the agents' fright are in
+|aineo-office-mouse|.
 
                                                 *aineo-office-space-station*
 The space-station pack, as the second example ~
