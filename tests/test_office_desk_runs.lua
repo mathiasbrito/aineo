@@ -85,9 +85,26 @@ local function one_long_run()
   return story
 end
 
+--- The pack `pack_name`, its mouse, if it draws one, held in its hole: of
+--- the mouse's own life only `stay_in_the_hole` is left, so that the mouse,
+--- which the stories do not script, never comes out and frightens the
+--- subagent off its desk.
+---
+---@param pack_name string
+---@return aineo.office_pack.Pack
+local function pack_with_the_mouse_in_its_hole(pack_name)
+  local pack = default.load_pack(pack_name)
+  for name, activity in pairs(pack.activities) do
+    if activity.who == 'mouse' and activity.during and name ~= 'stay_in_the_hole' then
+      pack.activities[name] = nil
+    end
+  end
+  return pack
+end
+
 --- The spot the subagent is nearest to at each of `moments`, as the tracker
---- and a stage of the pack `pack_name`, `size` big, tell `story` frame after
---- frame.
+--- and a stage of the pack `pack_name`, its mouse held in its hole, `size`
+--- big, tell `story` frame after frame.
 ---
 ---@param pack_name string
 ---@param size integer[]
@@ -95,7 +112,7 @@ end
 ---@param moments number[] seconds, in order
 ---@return string[] spots 'nowhere' at a moment the subagent is not drawn
 local function spots_of_subagent(pack_name, size, story, moments)
-  local pack = default.load_pack(pack_name)
+  local pack = pack_with_the_mouse_in_its_hole(pack_name)
   local spots = default.spots(pack, size[1], size[2] - LIST_ROWS)
   local stage = default.stage(pack, size[1], size[2])
   local tracker = office_states.new_tracker({ commands = COMMANDS })
