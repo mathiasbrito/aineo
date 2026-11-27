@@ -146,6 +146,74 @@ T['a stage']['is laid out again in under 100 ms for a new size'] = function()
   eq(milliseconds < MOST_MILLISECONDS_TO_LAY_OUT, true)
 end
 
+--- A plan of a block of 71 spots `aside` round a crumb, a mouse hole in the
+--- corner above it, and floor that repeats to any size below it and to its
+--- right.
+local CROWD_ROUND_A_CRUMB = table.concat({
+  '# plan',
+  '           ~',
+  ' h..........',
+  ' .aaaaaaaaa.',
+  ' .aaaaaaaaa.',
+  ' .aaaaaaaaa.',
+  ' .aaaacaaaa.',
+  ' .aaaaaaaaa.',
+  ' .aaaaaaaaa.',
+  ' .aaaaaaaaa.',
+  ' .aaaaaaaaa.',
+  '~...........',
+}, '\n') .. '\n'
+
+T['an update']['in which 65 agents take fright at a mouse is cheap on the largest stage'] = function()
+  local pack = scene.people_pack(CROWD_ROUND_A_CRUMB, {
+    h = { spot = 'hole' },
+    a = { spot = 'aside' },
+    c = { spot = 'crumb' },
+  }, {
+    characters = {
+      agent = {
+        colours = { scene.AGENT },
+        poses = { standing = { art = { 'person' } }, walking = { art = { 'person' } } },
+        scared_of = { mouse = { within = 10, play = 'take_fright' } },
+      },
+      mouse = {
+        lives_in = 'hole',
+        poses = { standing = { art = { 'person' } }, walking = { art = { 'person' } } },
+      },
+    },
+    activities = {
+      stand = { steps = { { at = 'aside' } } },
+      take_fright = {
+        steps = {
+          { for_seconds = 0.3 },
+          { at = 'away_from_what_scared_it', runs = true },
+        },
+      },
+      venture = {
+        who = 'mouse',
+        during = { 'always' },
+        steps = { { at = 'hole', for_seconds = 0.5 }, { at = 'crumb', for_seconds = 30 } },
+      },
+    },
+    states = { standing = 'stand' },
+  })
+  local stage = scene.stage_of(pack, 220, 80, { random = scene.always(0) })
+  local agents = crowd(65, 'standing')
+  stage.advance(agents, 0)
+
+  local slowest = 0
+  for tick = 1, 36 do
+    slowest = math.max(
+      slowest,
+      milliseconds_of(function()
+        stage.advance(agents, tick / 12)
+      end)
+    )
+  end
+
+  eq(slowest < MOST_MILLISECONDS_AN_UPDATE, true)
+end
+
 T['an update']['begins at most eight steps of an agent, the rest in the updates after'] = function()
   local draws = 0
   local steps = {}

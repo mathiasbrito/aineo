@@ -1,0 +1,5 @@
+about: The mouse out of sight, deep in its hole: nothing shows.
+colours: B = agent
+anchor: 0, 0
+---
+.
