@@ -171,18 +171,15 @@ local function state_scene(state)
   }
 end
 
---- The activity of the life of the animal `kind` of `pack` that takes it out
---- of the spot it lives in: the first, by name, with a step to another spot;
---- none for an animal that lives in no spot, or never leaves it.
+--- The activity of the life of the character `kind` of `pack`, which lives in
+--- a spot, that takes it out of it: the first, by name, with a step to
+--- another spot; none for one that never leaves it.
 ---
 ---@param pack aineo.office_pack.Pack
 ---@param kind string
 ---@return string|nil
 local function outing_of(pack, kind)
-  local home = pack[kind] and pack[kind].lives_in
-  if not home then
-    return nil
-  end
+  local home = pack[kind].lives_in
   local names = vim.tbl_keys(pack.activities)
   table.sort(names)
   return vim.iter(names):find(function(name)
