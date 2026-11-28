@@ -66,7 +66,7 @@ local SECONDS_BETWEEN_LOOKS = 1
 local WANTED, RANDOM, INTERLUDE = performers.WANTED, performers.RANDOM, performers.INTERLUDE
 
 ---@class aineo.office_scene.Director
----@field update fun(agents: aineo.office_states.Agent[], now: number) brings the agents up to `now`, in the states they are in
+---@field update fun(agents: aineo.office_states.Agent[], now: number, asked?: table<string, string>) brings the agents up to `now`, in the states they are in, and the animals, each kind `asked` names playing the activity it names
 ---@field characters fun(): aineo.office_scene.Character[] the agents with a place on the plan, in the order they were given
 ---@field things fun(): aineo.office_scene.LyingThing[] what lies on the floor, the oldest first
 ---@field activities_played fun(): table<string, table> the activity each agent plays now, by its id; none for an agent that has taken fright, which is still about what its state asks for
@@ -577,6 +577,24 @@ local function hold_still(animal, now)
   animal.clock = now
 end
 
+--- Has `animal` play the activity `name` it is asked to, from the moment it
+--- is first asked, as the activity it wants; one that is being chased or has
+--- taken fright plays it once that is over. Asked for nothing, it goes on with
+--- what it plays and then with its own life.
+---
+---@param context aineo.office_scene.DirectorContext
+---@param animal aineo.office_scene.Performer
+---@param name string|nil
+local function ask_animal(context, animal, name)
+  if animal.wanted_name == name then
+    return
+  end
+  animal.wanted_name = name
+  if name and context.pack.activities[name] and animal.playing ~= INTERLUDE then
+    play(context, animal, name, WANTED, animal.clock)
+  end
+end
+
 --- Brings the animal up to `now`: it picks the activity of its life when it
 --- has none, and plays it; while an agent is beside it, or on its way to be,
 --- it holds still.
@@ -628,7 +646,7 @@ function M.new_director(pack, layout, random)
 
   local director = {}
 
-  function director.update(agents, now)
+  function director.update(agents, now, asked)
     context.moved_in_a_row = 0
     local present = {}
     context.agents = {}
@@ -678,6 +696,7 @@ function M.new_director(pack, layout, random)
       end
     end
     for _, animal in ipairs(context.animals) do
+      ask_animal(context, animal, (asked or {})[animal.kind])
       bring_animal_up_to(context, animal, now)
       if animal.column then
         table.insert(placed, animal)

@@ -18,7 +18,7 @@ local M = {}
 ---@field state_labels? table<string, string> what the status list says of each state, in words; the state's name where not given
 
 ---@class aineo.office_scene.Stage
----@field advance fun(agents: aineo.office_states.Agent[], now: number) puts the agents where their states and the time put them; `now` is in seconds, from any origin
+---@field advance fun(agents: aineo.office_states.Agent[], now: number, asked?: table<string, string>) puts the agents where their states and the time put them, and has each kind of animal `asked` names play the activity it names (a script, as the preview's); `now` is in seconds, from any origin
 ---@field picture fun(): aineo.office_scene.Picture what the stage shows as of the last `advance()`
 ---@field resize fun(width: integer, height: integer) lays the plan out again for a new size; each agent keeps its activity and its step, at the spot of the same name and number
 
@@ -58,10 +58,10 @@ function M.new_stage(options)
 
   local stage = {}
 
-  function stage.advance(agents, time)
+  function stage.advance(agents, time, asked)
     now = time
     agents_shown = agents
-    director.update(agents, time)
+    director.update(agents, time, asked)
   end
 
   function stage.resize(new_width, new_height)

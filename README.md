@@ -877,8 +877,9 @@ Code can be seen in.
    `art/`, an activity, the floor plan.
 3. `:Aineo office check harbour` lists what is wrong, with file and line, in
    the quickfix list.
-4. `:Aineo office preview harbour` plays every state in turn, so you see what
-   you changed; run it again after each save.
+4. `:Aineo office preview harbour` plays every state in turn, then each animal
+   of the pack coming out of its hole, so you see what you changed; run it
+   again after each save.
 
 A pack can also be a few lines that lay a change over another pack
 (`based_on = 'default'`): one activity and a trigger that plays it when a
