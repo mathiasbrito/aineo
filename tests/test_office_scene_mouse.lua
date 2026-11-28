@@ -101,14 +101,15 @@ end
 ---@param agents fun(time: number): aineo.office_states.Agent[] the agents at a time
 ---@param times number[] in increasing order
 ---@param colours string[] `#rrggbb`
+---@param asked? fun(time: number): table<string, string> what each kind of animal is asked to play at a time; nothing when not given
 ---@return table<number, string[]> cells by time, in the order of `colours`
 ---@return table<number, aineo.office_scene.Picture> pictures by time
-local function cells_at(stage, agents, times, colours)
+local function cells_at(stage, agents, times, colours, asked)
   local seen, pictures = {}, {}
   local tick = 0
   for _, time in ipairs(times) do
     while tick / 20 <= time do
-      stage.advance(agents(tick / 20), tick / 20)
+      stage.advance(agents(tick / 20), tick / 20, asked and asked(tick / 20))
       tick = tick + 1
     end
     pictures[time] = stage.picture()
@@ -210,6 +211,19 @@ end
 --- The mouse's life when it never comes out: it stays in its hole.
 local STAY_IN = { who = 'mouse', during = { 'always' }, steps = { { at = 'hole' } } }
 
+T['the mouse']['comes out when the office asks it to, though its own life keeps it in'] = function()
+  local outing = venture_for(2)
+  outing.during = nil
+  local stage = aisle_stage({ mouse = MOUSE }, { stay_in = STAY_IN, outing = outing })
+  local asked_for_an_outing = function(time)
+    return time < 3 and { mouse = 'outing' } or nil
+  end
+
+  local seen = cells_at(stage, nobody, { 0.5, 2, 8 }, { BLUE }, asked_for_an_outing)
+
+  eq({ seen[0.5][1], seen[2][1], seen[8][1] }, { '0,1', '10,1', '0,1' })
+end
+
 T['the cat']['does not chase the mouse while it is in its hole, however near'] = function()
   local cat = vim.tbl_extend('force', CAT, {
     chases = { mouse = { within = 30, play = 'chase', the_one_chased_plays = 'flee' } },
@@ -221,6 +235,20 @@ T['the cat']['does not chase the mouse while it is in its hole, however near'] =
   local seen = cells_at(stage, nobody, { 6 }, { GREEN, BLUE })
 
   eq(seen[6], { '20,1', '0,1' })
+end
+
+T['the cat']['asked to chase, runs after the mouse out on the floor, and sends it home once near'] = function()
+  local cat = vim.tbl_extend('force', CAT, {
+    chases = { mouse = { within = 3, play = 'chase', the_one_chased_plays = 'flee' } },
+  })
+  local stage = aisle_stage({ mouse = MOUSE, cat = cat }, chase_activities('standing'))
+  local asked_to_chase = function(time)
+    return time >= 3 and { cat = 'chase' } or nil
+  end
+
+  local seen = cells_at(stage, nobody, { 2.9, 3.3, 8 }, { GREEN, BLUE }, asked_to_chase)
+
+  eq({ seen[2.9], column_of(seen[3.3][1]) < 20, seen[8][2] }, { { '20,1', '10,1' }, true, '0,1' })
 end
 
 T['the cat']['does not chase the mouse while it sleeps'] = function()

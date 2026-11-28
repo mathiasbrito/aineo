@@ -39,7 +39,7 @@ local MOST_OF_A_KIND = 4
 ---@class aineo.office_scene.Performer : aineo.office_scene.Character
 ---@field state string the state of the agent it is, as of the last update
 ---@field state_changed boolean whether the state changed in the last update
----@field wanted_name? string the activity its state, or a trigger, asks for
+---@field wanted_name? string the activity its state, or a trigger, asks for; for an animal, the one it is asked to play (`director.update()`)
 ---@field plays_wanted_after_steps? boolean whether it goes on with the activity it plays until its last step is reached, and then plays `wanted_name`: its state changed to another that rests
 ---@field activity_name string
 ---@field activity table the activity it plays
@@ -47,6 +47,7 @@ local MOST_OF_A_KIND = 4
 ---@field party? aineo.office_scene.Party the party it plays its activity in with others; none when it plays alone
 ---@field following? aineo.office_scene.Performer the character on the move it follows, until its step is over
 ---@field fright? aineo.office_scene.Fright what scared it and what it was doing then, from the moment it takes fright until it goes back
+---@field follows_a_chase? boolean whether the one it follows is the one it chases, followed until it is home rather than until it stops
 ---@field chasing? aineo.office_scene.Performer the character it last began to chase, which a step that follows `the_one_it_chases` follows
 ---@field runs? boolean whether it runs on the way to its step's spot, or after the one it follows: its step `runs`
 ---@field displaces? string the id of the character that has the spot it is going to, which it takes from it on arriving

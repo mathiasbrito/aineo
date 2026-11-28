@@ -75,7 +75,7 @@ end
 ---@return string|nil
 local function wait_for_the_preview()
   vim.wait(5000, function()
-    return (first_line_of_the_office() or ''):find('preview 1/24', 1, true) ~= nil
+    return (first_line_of_the_office() or ''):find('preview 1/25', 1, true) ~= nil
   end, 20)
   return first_line_of_the_office()
 end
@@ -88,7 +88,7 @@ T[':Aineo office preview']['shows the preview over the right column of the aineo
 
   entry.command(child, 'Aineo office preview')
 
-  eq((wait_for_the_preview() or ''):find('preview 1/24 · arriving', 1, true) ~= nil, true)
+  eq((wait_for_the_preview() or ''):find('preview 1/25 · arriving', 1, true) ~= nil, true)
   local config = child.lua_get([[vim.api.nvim_win_get_config(...)]], { office_cells.window(child) })
   eq({ row = config.row, col = config.col, width = config.width, height = config.height }, area)
 end
