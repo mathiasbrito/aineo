@@ -4309,6 +4309,15 @@ keeps the tab's claim, and the next start takes it up again (|aineo-tabs|).
 			and the others a state needs to be seen, such as a
 			subagent arriving as it delegates, subagents at work
 			as it waits, and everyone idle for the random life.
+			After the states comes a scene for each animal of the
+			pack that lives in a spot and goes out of it, named
+			after its kind (`25/25 · mouse` for the default pack):
+			two agents at work, the animal asked to play the first
+			activity of its life that leaves its home, and, from a
+			third of the scene on, each character that chases it
+			asked to play its chase (|aineo-office-mouse|); then
+			the preview starts over. A pack with no such animal
+			shows its 24 states alone.
 			The pack is the one named, or, with no name, the one
 			`office.pack` names (the first of a list). One that is
 			not found is told, with one error, and not replaced by
@@ -7130,7 +7139,12 @@ back into the hole (`run_back_into_the_hole`), and sits beside the hole
 staring at it for 3 to 5 seconds before it goes back to its own life. The
 agents and the subagents are scared of it within 10 cells: they start, show
 `!` over their heads, run out of reach (`run_from_the_mouse`), and go back
-once it is home.
+once it is home. `:Aineo office preview` shows it all in a scene of its own
+after the states (|:Aineo-office-preview|): there the mouse is asked out and
+the cat asked after it. A chase step that follows `the_one_it_chases` before
+any chase has begun runs after the nearest character out on the floor of a
+kind its character chases, and a chase step lasts until the one it follows
+is home, not until it stops.
 >lua
     characters = {
       agent = { scared_of = { mouse = { within = 10,
