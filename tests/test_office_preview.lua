@@ -48,6 +48,10 @@ local NUMBERED_STATES = {
   'leaving',
 }
 
+--- The scenes of the preview of the default pack: the 24 states, then its
+--- mouse coming out of its hole.
+local DEFAULT_SCENES = #NUMBERED_STATES + 1
+
 --- Opens aineo's layout in the child and makes the office of its right
 --- column on a clock the test sets (`_G.now`), at `START`, that follows the
 --- transcript `_G.followed` counts the asks for, with `settings_source`.
@@ -78,7 +82,8 @@ local function open_office(settings_source, folders_source, waits_through_stand_
 end
 
 --- Makes the stage record the agents of its latest `advance()` as
---- `_G.advanced`, and the options it was made with as `_G.staged`.
+--- `_G.advanced`, what it asked the animals as `_G.asked`, the time as
+--- `_G.advanced_at`, and the options it was made with as `_G.staged`.
 local function spy_on_the_stage()
   child.lua([[
     local office_scene = require('aineo.office_scene')
@@ -87,9 +92,11 @@ local function spy_on_the_stage()
       _G.staged = options
       local stage = new_stage(options)
       local advance = stage.advance
-      stage.advance = function(agents, now)
+      stage.advance = function(agents, now, asked)
         _G.advanced = agents
-        return advance(agents, now)
+        _G.asked = asked or {}
+        _G.advanced_at = now
+        return advance(agents, now, asked)
       end
       return stage
     end
@@ -115,18 +122,33 @@ local function caption()
   return first_line():match('preview (%d+/%d+ · [%w_]+)')
 end
 
---- Sets the clock to `seconds` after the start of the preview and waits,
---- at most `PATIENCE_MS`, until the preview names the scene `number`.
+--- Sets the clock to half way through the scene `number` and waits, at most
+--- `PATIENCE_MS`, until the preview names the scene, one of `scenes`
+--- (`DEFAULT_SCENES` when not given).
 ---
 ---@param number integer
+---@param scenes? integer
 ---@return string|nil caption the words it shows
-local function show_scene(number)
-  child.lua([[_G.now = ...]], { START + (number - 1) * STATE_SECONDS + STATE_SECONDS / 2 })
-  local wanted = ('%d/%d'):format(number, #NUMBERED_STATES)
+local function show_scene(number, scenes)
+  child.lua([[_G.now = ...]], { START + (number - 0.5) * STATE_SECONDS })
+  local wanted = ('%d/%d'):format(number, scenes or DEFAULT_SCENES)
   vim.wait(PATIENCE_MS, function()
     return vim.startswith(caption() or '', wanted)
   end, 10)
   return caption()
+end
+
+--- Sets the clock to `part` of the scene `number` and waits, at most
+--- `PATIENCE_MS`, until the stage has been advanced to that time.
+---
+---@param number integer
+---@param part number from 0 up to, not including, 1
+local function advance_to(number, part)
+  local time = START + (number - 1 + part) * STATE_SECONDS
+  child.lua([[_G.now = ...]], { time })
+  vim.wait(PATIENCE_MS, function()
+    return child.lua_get([[_G.advanced_at]]) == time
+  end, 10)
 end
 
 --- Whether the child shows a window of the office.
@@ -148,12 +170,12 @@ T['previewing the office']['opens a window over exactly the cells of the right c
   eq({ row = config.row, col = config.col, width = config.width, height = config.height }, area)
 end
 
-T['previewing the office']['names the state it plays on the first line, with its number among the 24'] = function()
+T['previewing the office']['names the state it plays on the first line, with its number among the scenes'] = function()
   open_office()
 
   child.lua([[_G.office.preview()]])
 
-  eq(show_scene(1), '1/24 · arriving')
+  eq(show_scene(1), '1/25 · arriving')
 end
 
 T['previewing the office']['plays each of the 24 states in turn, in the order of the vocabulary'] = function()
@@ -168,12 +190,51 @@ T['previewing the office']['plays each of the 24 states in turn, in the order of
   eq(names, NUMBERED_STATES)
 end
 
-T['previewing the office']['starts over after the last state'] = function()
+T['previewing the office']['shows the mouse after the last state, then starts over'] = function()
   open_office()
   child.lua([[_G.office.preview()]])
 
-  eq(show_scene(#NUMBERED_STATES), '24/24 · leaving')
-  eq(show_scene(#NUMBERED_STATES + 1), '1/24 · arriving')
+  eq(show_scene(#NUMBERED_STATES), '24/25 · leaving')
+  eq(show_scene(DEFAULT_SCENES), '25/25 · mouse')
+  eq(show_scene(DEFAULT_SCENES + 1), '1/25 · arriving')
+end
+
+T['previewing the office']['asks the mouse out in its scene, and the cat after it from a third of the scene on'] = function()
+  open_office()
+  spy_on_the_stage()
+  child.lua([[_G.office.preview()]])
+
+  advance_to(DEFAULT_SCENES, 0.1)
+  local at_first = child.lua_get([[_G.asked]])
+  local agents = child.lua_get([[vim.tbl_map(function(agent)
+    return agent.id .. ':' .. agent.state
+  end, _G.advanced)]])
+  advance_to(DEFAULT_SCENES, 0.6)
+  local later = child.lua_get([[_G.asked]])
+
+  eq({ at_first, later, agents }, {
+    { mouse = 'venture_out_of_the_hole' },
+    { mouse = 'venture_out_of_the_hole', cat = 'chase_the_mouse' },
+    { 'main:writing_code', 'explore:writing_code' },
+  })
+end
+
+T['previewing the office']['asks no animal for anything in the scenes of the states'] = function()
+  open_office()
+  spy_on_the_stage()
+  child.lua([[_G.office.preview()]])
+
+  show_scene(22)
+
+  eq(child.lua_get([[_G.asked]]), {})
+end
+
+T['previewing the office']['previews a pack that draws no mouse in the 24 states alone'] = function()
+  open_office("{ pack = 'space_station', pieces = {} }")
+  child.lua([[_G.office.preview()]])
+
+  eq(show_scene(#NUMBERED_STATES, #NUMBERED_STATES), '24/24 · leaving')
+  eq(show_scene(#NUMBERED_STATES + 1, #NUMBERED_STATES), '1/24 · arriving')
 end
 
 T['previewing the office']['puts the main agent in the state of the scene, from the start of the scene'] = function()
@@ -285,7 +346,7 @@ T['previewing the office']['takes the place of the office that shows'] = functio
 
   child.lua([[_G.office.preview()]])
 
-  eq(show_scene(1), '1/24 · arriving')
+  eq(show_scene(1), '1/25 · arriving')
   eq(
     child.lua_get([[#vim.tbl_filter(function(window)
       return vim.api.nvim_win_get_config(window).relative ~= ''

@@ -9,9 +9,13 @@
 --- `anywhere` is a floor cell at random; `an_empty_desk` a desk no agent has;
 --- `an_idle_agents_desk` the desk of another agent in the state `idle`;
 --- `next_to_an_agent` a cell beside another agent who stands still,
---- `next_to_the_cat` a cell beside a cat that stands still;
+--- `next_to_the_cat` a cell beside a cat that stands still,
+--- `next_to_the_one_it_chases` a cell beside the one the character last
+--- chased, standing still;
 --- `a_subagents_screen` the plan's spots of that name that face the desks of
---- the subagents, and `its_desks_end` the one that faces the agent's own desk.
+--- the subagents, and `its_desks_end` the one that faces the agent's own desk;
+--- `away_from_what_scared_it` a floor cell just out of reach of what scared a
+--- character that has taken fright (`encounters.lua`).
 --- A thing
 --- that lies on the floor is a spot of its own name. Any other name is every
 --- spot of the name, and the character may go to the ones no
@@ -43,6 +47,15 @@ local NEXT_TO_AN_AGENT = 'next_to_an_agent'
 --- The name of the cells beside cats.
 local NEXT_TO_THE_CAT = 'next_to_the_cat'
 
+--- The kind of the animals `next_to_the_cat` is beside.
+local CAT = 'cat'
+
+--- The name of the cells beside the one a character chased.
+local NEXT_TO_THE_ONE_IT_CHASES = 'next_to_the_one_it_chases'
+
+--- The name of the cells a character that has taken fright runs to.
+local AWAY_FROM_WHAT_SCARED_IT = 'away_from_what_scared_it'
+
 ---@class aineo.office_scene.SpotChoice
 ---@field open aineo.office_scene.Spot[] the spots the character may go to
 ---@field any boolean whether the plan has a spot of the name, taken or not
@@ -58,7 +71,7 @@ local NEXT_TO_THE_CAT = 'next_to_the_cat'
 ---@field places_taken table<integer, true> the places the agents have
 ---@field things aineo.office_scene.Things what lies on the floor
 ---@field agents { id: string, place: integer, state: string, column?: number, row?: number, path: aineo.office_scene.Cell[] }[] the agents
----@field cats? { id: string, column?: number, row?: number, path: aineo.office_scene.Cell[] }[] the cats
+---@field animals? { id: string, kind: string, column?: number, row?: number, path: aineo.office_scene.Cell[] }[] the animals: the cats, the mice
 
 ---@type table<aineo.office_scene.FloorLayout, integer[]>
 local walkable_keys_of = setmetatable({}, { __mode = 'k' })
@@ -83,7 +96,7 @@ end
 ---@return table<integer, true>
 local function cells_characters_stand_on(world)
   local occupied = {}
-  for _, group in ipairs({ world.agents, world.cats or {} }) do
+  for _, group in ipairs({ world.agents, world.animals or {} }) do
     for _, other in ipairs(group) do
       if other.column then
         local column, row = math.floor(other.column + 0.5), math.floor(other.row + 0.5)
@@ -241,7 +254,106 @@ end
 ---@param character { id: string }
 ---@return aineo.office_scene.Spot[]
 local function cells_beside_cats(world, character)
-  return cells_beside(world, character, world.cats or {}, NEXT_TO_THE_CAT)
+  local cats = vim.tbl_filter(function(animal)
+    return animal.kind == CAT
+  end, world.animals or {})
+  return cells_beside(world, character, cats, NEXT_TO_THE_CAT)
+end
+
+--- The cells, as `row * width + column`, that characters other than
+--- `character` hold: the cell each one that stands still is on, and the
+--- cell each one that walks is going to.
+---
+---@param world aineo.office_scene.SpotWorld
+---@param character table
+---@return table<integer, true>
+local function cells_others_hold(world, character)
+  local held = {}
+  for _, group in ipairs({ world.agents, world.animals or {} }) do
+    for _, other in ipairs(group) do
+      if other ~= character and other.column then
+        local last = other.path[#other.path]
+        local column = last and last.column or math.floor(other.column + 0.5)
+        local row = last and last.row or math.floor(other.row + 0.5)
+        held[row * world.layout.width + column] = true
+      end
+    end
+  end
+  return held
+end
+
+--- How many cells beyond the reach of what scared it a character that takes
+--- fright keeps at least, and how many more it may run.
+local FLEE_ROOM = 2
+local FLEE_MARGIN = 3
+
+--- The offsets across, from the cell of what scared a character, of the
+--- cells of the row `down` rows from it that are further than `inner` cells
+--- from it and no further than `outer`, counted in a straight line: the
+--- nearest first, each to the right before its mirror to the left.
+---
+---@param inner integer
+---@param outer integer
+---@param down integer
+---@return integer[]
+local function ring_offsets(inner, outer, down)
+  local farthest = math.floor(math.sqrt(outer * outer - down * down))
+  local inside = inner * inner - down * down
+  local nearest = inside >= 0 and math.floor(math.sqrt(inside)) + 1 or 0
+  local offsets = {}
+  for across = nearest, farthest do
+    table.insert(offsets, across)
+    if across > 0 then
+      table.insert(offsets, -across)
+    end
+  end
+  return offsets
+end
+
+--- The floor cells, other than those other characters hold, out of the reach
+--- of what scared `character`: further from it than its reach and `FLEE_ROOM`
+--- cells more, by `FLEE_MARGIN` cells at most, counted in a straight line;
+--- each faces the one that scared it. None for a character that has not taken
+--- fright.
+---
+---@param world aineo.office_scene.SpotWorld
+---@param character table
+---@return aineo.office_scene.Spot[]
+local function cells_away_from_what_scared_it(world, character)
+  local fright = character.fright
+  if not (fright and fright.of.column) then
+    return {}
+  end
+  local layout, held = world.layout, cells_others_hold(world, character)
+  local from_column, from_row = math.floor(fright.of.column + 0.5), math.floor(fright.of.row + 0.5)
+  local inner = fright.within + FLEE_ROOM
+  local outer = inner + FLEE_MARGIN
+  local found = {}
+  for down = -outer, outer do
+    for _, across in ipairs(ring_offsets(inner, outer, down)) do
+      local column, row = from_column + across, from_row + down
+      local key = row * layout.width + column
+      if layout.is_walkable(column, row) and not held[key] then
+        local spot = spot_on_cell(AWAY_FROM_WHAT_SCARED_IT, key, layout.width)
+        spot.facing = across < 0 and 'right' or 'left'
+        table.insert(found, spot)
+      end
+    end
+  end
+  return found
+end
+
+--- The cells beside the one `character` last chased (`encounters.lua`),
+--- when that one stands still; none for a character that has chased no one.
+---
+---@param world aineo.office_scene.SpotWorld
+---@param character table
+---@return aineo.office_scene.Spot[]
+local function cells_beside_the_one_it_chases(world, character)
+  if not character.chasing then
+    return {}
+  end
+  return cells_beside(world, character, { character.chasing }, NEXT_TO_THE_ONE_IT_CHASES)
 end
 
 --- The spot `beside_desk` nearest to `desk`, counting cells across and down;
@@ -350,6 +462,8 @@ local KNOWN_SPOTS = {
   its_desks_end = end_of_its_desk,
   next_to_an_agent = cells_beside_agents,
   next_to_the_cat = cells_beside_cats,
+  away_from_what_scared_it = cells_away_from_what_scared_it,
+  next_to_the_one_it_chases = cells_beside_the_one_it_chases,
 }
 
 --- The spots named `name`, whoever has them: those of the plan, and the
@@ -447,28 +561,6 @@ end
 ---@return aineo.office_scene.SpotChoice
 function M.choose_free_floor_cell(world)
   return free_floor_cell_nearest(world, cells_characters_stand_on(world), M.ENTRANCE)
-end
-
---- The cells, as `row * width + column`, that characters other than
---- `character` hold: the cell each one that stands still is on, and the
---- cell each one that walks is going to.
----
----@param world aineo.office_scene.SpotWorld
----@param character table
----@return table<integer, true>
-local function cells_others_hold(world, character)
-  local held = {}
-  for _, group in ipairs({ world.agents, world.cats or {} }) do
-    for _, other in ipairs(group) do
-      if other ~= character and other.column then
-        local last = other.path[#other.path]
-        local column = last and last.column or math.floor(other.column + 0.5)
-        local row = last and last.row or math.floor(other.row + 0.5)
-        held[row * world.layout.width + column] = true
-      end
-    end
-  end
-  return held
 end
 
 --- The cells of the plan's spots, as `row * width + column`.

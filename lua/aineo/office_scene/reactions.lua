@@ -12,14 +12,15 @@ local INTERLUDE = performers.INTERLUDE
 
 ---@alias aineo.office_scene.MakePlay fun(context: aineo.office_scene.DirectorContext, other: aineo.office_scene.Performer, name: string, how: string, time: number, party?: aineo.office_scene.Party)
 
---- Whether the performer is within `cells` cells of the cell `column`, `row`.
+--- Whether the performer is within `cells` cells of the cell `column`, `row`,
+--- counted in a straight line.
 ---
 ---@param performer aineo.office_scene.Performer
----@param column integer
----@param row integer
+---@param column number
+---@param row number
 ---@param cells integer
 ---@return boolean
-local function is_within(performer, column, row, cells)
+function M.is_within(performer, column, row, cells)
   local across, down = performer.column - column, performer.row - row
   return across * across + down * down <= cells * cells
 end
@@ -164,7 +165,7 @@ function M.upset_agents_near(context, thing, leaver, time, make_play)
       agent ~= leaver
       and agent.column
       and agent.playing ~= INTERLUDE
-      and is_within(agent, thing.column, thing.row, definition.upsets_agents_within)
+      and M.is_within(agent, thing.column, thing.row, definition.upsets_agents_within)
     then
       make_play(context, agent, activity_name, INTERLUDE, time)
     end

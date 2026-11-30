@@ -61,6 +61,7 @@ local CHARACTER_COLOUR_NAMES = { 'agent', 'agent_light', 'agent_shade', 'agent_b
 ---@field agent aineo.office_pack.Character
 ---@field subagent aineo.office_pack.Character the looks of the agent unless the pack gives its own
 ---@field cat? aineo.office_pack.Character none for a pack that draws no cat
+---@field mouse? aineo.office_pack.Character none for a pack that draws no mouse
 ---@field effects table<string, aineo.office_pack.Effect>
 ---@field pieces table<string, aineo.office_pack.Piece>
 ---@field floor aineo.office_pack.Floor
@@ -303,7 +304,20 @@ local function characters_of(pack)
   if not pack then
     return {}
   end
-  return { agent = pack.agent, subagent = pack.subagent, cat = pack.cat }
+  return { agent = pack.agent, subagent = pack.subagent, cat = pack.cat, mouse = pack.mouse }
+end
+
+--- Who the pack draws, as an activity's `who` names them: the agents, and
+--- each kind of animal of `drawn`.
+---
+---@param drawn table<string, aineo.office_pack.Character>
+---@return table<string, true>
+local function drawn_kinds(drawn)
+  local kinds = { agents = true }
+  for _, kind in ipairs(pack_format.ANIMAL_KINDS) do
+    kinds[kind] = drawn[kind] ~= nil or nil
+  end
+  return kinds
 end
 
 --- The names the references of the pack's entries may name: the entries the
@@ -543,13 +557,19 @@ function resolve_pack(name, reading, chain)
   pack.things = read_entries(build, 'things', pack_format.THINGS)
   pack.triggers = read_triggers(build)
   local drawn = characters.read(data, characters_of(base), build.context)
-  pack.agent, pack.subagent, pack.cat = drawn.agent, drawn.subagent, drawn.cat
   pack.floor = read_floor(build)
+  if pack.floor then
+    local spot_names = checks.spot_names(pack.floor.legend, pack.things)
+    drawn = characters.with_a_home(drawn, spot_names, data, build.context)
+  end
+  pack.agent, pack.subagent, pack.cat, pack.mouse =
+    drawn.agent, drawn.subagent, drawn.cat, drawn.mouse
   if pack.floor then
     checks.check_activities_have_spots({
       activities = pack.activities,
       legend = pack.floor.legend,
       things = pack.things,
+      drawn = drawn_kinds(drawn),
       described = type(data.activities) == 'table' and data.activities or {},
       lines = lines,
       floor_line = data.floor ~= nil and lines[data].floor or nil,

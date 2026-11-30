@@ -1,0 +1,12 @@
+about: The mouse sitting up, nibbling a crumb it holds.
+colours: B = agent, k = ink, p = pink, g = gold
+anchor: 0, 2
+seconds per frame: 0.2
+---
+....BB.
+pBBBBkB
+.B.BBg.
+---
+....BB.
+pBBBBkB
+.B.BBBg

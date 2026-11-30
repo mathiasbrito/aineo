@@ -1,5 +1,5 @@
---- The characters of a pack: the agent, the subagent and the cat, each with
---- the colours it takes in turn and its poses. A character takes what it is
+--- The characters of a pack: the agent, the subagent, the cat and the mouse,
+--- each with the colours it takes in turn and its poses. A character takes what it is
 --- `like` — another character of the pack, or the one of the same kind in
 --- the pack this one is based on — unless it gives its own; a subagent that is
 --- like nothing is like the agent.
@@ -13,14 +13,17 @@ local M = {}
 --- The colours a character takes when a pack gives it none: one grey.
 local DEFAULT_COLOURS = { '#a6adc8' }
 
---- How many cats there are when a pack does not say.
+--- How many there are of a kind that is no agent when a pack does not say.
 local DEFAULT_HOW_MANY = 1
 
 --- A character of a pack: who appears, and how.
 ---@class aineo.office_pack.Character
 ---@field colours string[] the colours it takes, one for each in turn
 ---@field poses table<string, aineo.office_pack.Pose>
----@field how_many? integer how many there are; for the cat
+---@field how_many? integer how many there are; for a kind that is no agent
+---@field chases table<string, { within: integer, play: string, the_one_chased_plays?: string }> by the kind it chases, how near one must be and what it plays then
+---@field scared_of table<string, { within: integer, play: string }> by the kind it is scared of, how near one must be and what it plays until that one is home
+---@field lives_in? string the name of the spot it lives in: while it is there, it is out of sight of the other characters
 
 ---@class aineo.office_pack.CharactersReading
 ---@field description table the `characters` table as read
@@ -97,11 +100,15 @@ function resolve_kind(kind, reading)
       own and reading.description[kind].poses
     ),
   }
-  if kind == 'cat' then
+  if vim.list_contains(pack_format.ANIMAL_KINDS, kind) then
     character.how_many = own and own.how_many
       or inherited and inherited.how_many
       or DEFAULT_HOW_MANY
   end
+  for _, field in ipairs({ 'chases', 'scared_of' }) do
+    character[field] = own and own[field] or inherited and inherited[field] or {}
+  end
+  character.lives_in = own and own.lives_in or inherited and inherited.lives_in
   reading.resolved[kind] = character
   return character
 end
@@ -177,6 +184,38 @@ function M.pose_names(data, base)
     end
   end
   return names
+end
+
+--- The characters of `drawn` that have a home on the floor: those that live in
+--- no spot, and those whose `lives_in` names a spot of `spot_names`. A
+--- character the pack describes itself that lives in a spot the floor lacks
+--- is told, at the line of `characters`; one it takes from the pack it is
+--- based on is left out with no word said, as a floor of its own may well
+--- have no room for it.
+---
+---@param drawn table<string, aineo.office_pack.Character>
+---@param spot_names table<string, true> the spots of the floor
+---@param data table the pack's description
+---@param context aineo.office_pack.SchemaContext
+---@return table<string, aineo.office_pack.Character>
+function M.with_a_home(drawn, spot_names, data, context)
+  local described = type(data.characters) == 'table' and data.characters or {}
+  local housed = {}
+  for kind, character in pairs(drawn) do
+    if not character.lives_in or spot_names[character.lives_in] then
+      housed[kind] = character
+    elseif described[kind] then
+      context.report(
+        context.lines[data].characters,
+        ('characters.%s lives in the spot “%s”, which the floor does not have: the pack draws no %s'):format(
+          kind,
+          character.lives_in,
+          kind
+        )
+      )
+    end
+  end
+  return housed
 end
 
 --- Tells, at the line of `characters`, what is missing from the agent: poses

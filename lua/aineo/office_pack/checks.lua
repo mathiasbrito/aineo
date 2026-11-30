@@ -18,6 +18,8 @@ local KNOWN_SPOTS = {
   its_desks_end = true,
   next_to_an_agent = true,
   next_to_the_cat = true,
+  away_from_what_scared_it = true,
+  next_to_the_one_it_chases = true,
 }
 
 --- The steps from one cell to the next.
@@ -108,7 +110,7 @@ end
 ---@param legend table<string, table>
 ---@param things table<string, table>
 ---@return table<string, true>
-local function spots_of(legend, things)
+function M.spot_names(legend, things)
   local spots = vim.deepcopy(KNOWN_SPOTS)
   for name in pairs(things) do
     spots[name] = true
@@ -144,19 +146,20 @@ end
 ---@field things table<string, table>
 ---@field described table<string, table> the activities `pack.lua` describes itself, which the report names the step of
 ---@field lines table<table, table<string|integer, integer>> the lines of `pack.lua`
+---@field drawn table<string, true> who the pack draws, as an activity's `who` names them: `agents`, and each kind of animal it draws
 ---@field floor_line integer|nil the line of the pack's `floor`, where the activities it did not describe are told; none to leave those to the pack they came from
 ---@field report aineo.office_pack.Report
 
---- Tells each activity that has a step to a spot the floor lacks: it is
---- never picked. One that `pack.lua` describes is told at the step; one that
+--- Tells each activity of someone the pack draws that has a step to a spot
+--- the floor lacks: it is never picked. One that `pack.lua` describes is told at the step; one that
 --- comes from the pack it is based on, at the pack's floor, if it has one.
 ---
 ---@param check aineo.office_pack.ActivityCheck
 function M.check_activities_have_spots(check)
-  local spots = spots_of(check.legend, check.things)
+  local spots = M.spot_names(check.legend, check.things)
   for _, name in ipairs(entries.sorted_keys(check.activities)) do
     local activity = check.activities[name]
-    local step = first_step_to_a_lacking_spot(activity, spots)
+    local step = check.drawn[activity.who] and first_step_to_a_lacking_spot(activity, spots)
     if step then
       local line = check.floor_line
       if check.described[name] == activity then

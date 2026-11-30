@@ -839,7 +839,11 @@ think, to the file cabinet to read, waits with a hand up when Claude Code asks
 you for permission, prints a page when it reports, goes through its papers,
 looks at the screens of its subagents and writes on the whiteboard while they
 work, and, when it has nothing to do, gets a coffee, naps on the sofa, plays
-table tennis with another idle agent and pets the cat. A subagent stays at its
+table tennis with another idle agent and pets the cat. A mouse lives in a hole
+in the foot of the wall: it peeks out now and then and, every few minutes,
+ventures onto the floor; the cat chases it back in, and the agents near it run
+from it, even at work, and go back once it is home, the status list saying what
+they really do all the while. A subagent stays at its
 desk until it finishes, shown waiting while it says nothing. `\O` or `:Aineo office` shows it at once, and the
 cursor entering the panes column closes it. A report that comes in shows as a
 card in its corner.
@@ -873,8 +877,9 @@ Code can be seen in.
    `art/`, an activity, the floor plan.
 3. `:Aineo office check harbour` lists what is wrong, with file and line, in
    the quickfix list.
-4. `:Aineo office preview harbour` plays every state in turn, so you see what
-   you changed; run it again after each save.
+4. `:Aineo office preview harbour` plays every state in turn, then each animal
+   of the pack coming out of its hole, so you see what you changed; run it
+   again after each save.
 
 A pack can also be a few lines that lay a change over another pack
 (`based_on = 'default'`): one activity and a trigger that plays it when a
@@ -903,7 +908,7 @@ Known packs:
 
 | Pack | What it is |
 |---|---|
-| `default` | the office aineo draws: beans at desks, a whiteboard, a file cabinet, a coffee machine, a printer, a sofa, a table-tennis table and a cat; ships with aineo |
+| `default` | the office aineo draws: beans at desks, a whiteboard, a file cabinet, a coffee machine, a printer, a sofa, a table-tennis table, a cat and a mouse in a hole in the wall; ships with aineo |
 | `space_station` | a starship bridge with crew, service bots and a starhare; ships with aineo, based on `default` |
 
 ## Settings

@@ -127,7 +127,7 @@ local WRONG_FIELDS = {
     'a kind of character that is none',
     { characters = vim.tbl_extend('force', agent_with(), { robot = {} }) },
     'characters',
-    'characters.robot must be one of agent, subagent, cat',
+    'characters.robot must be one of agent, subagent, cat, mouse',
   },
   {
     'agent colours that are no colours',
@@ -336,7 +336,7 @@ local WRONG_FIELDS = {
     'an activity played by robots',
     { activities = activities_with({ spare = { who = 'robots', steps = { { at = 'desk' } } } }) },
     'activities',
-    'activities.spare.who must be one of agents, cat',
+    'activities.spare.who must be one of agents, cat, mouse',
   },
   {
     'an activity during a state the vocabulary lacks',
@@ -545,7 +545,7 @@ local WRONG_FIELDS = {
       }),
     },
     'activities',
-    'activities.chase_a_butterfly.steps[1].follow must be one of someone_walking',
+    'activities.chase_a_butterfly.steps[1].follow must be one of someone_walking, the_one_it_chases',
   },
   {
     'a step that follows someone the office does not know',
@@ -555,7 +555,7 @@ local WRONG_FIELDS = {
       }),
     },
     'activities',
-    'activities.spare.steps[1].follow must be one of someone_walking',
+    'activities.spare.steps[1].follow must be one of someone_walking, the_one_it_chases',
   },
 }
 
@@ -697,7 +697,7 @@ T['pack.lua']['fills in what an effect, a step and an activity leave out'] = fun
     who = 'agents',
     chance = 1,
     players = 1,
-    steps = { { at = 'desk', pose = 'standing', even_if_taken = false } },
+    steps = { { at = 'desk', pose = 'standing', even_if_taken = false, runs = false } },
   })
 end
 

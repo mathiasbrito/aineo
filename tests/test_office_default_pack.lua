@@ -111,6 +111,8 @@ T['the default pack']['has a spot in its plan, or one aineo knows, for every spo
     an_idle_agents_desk = true,
     next_to_an_agent = true,
     next_to_the_cat = true,
+    next_to_the_one_it_chases = true,
+    away_from_what_scared_it = true,
   }
   local names = vim.deepcopy(known)
   for name in pairs(pack.things) do
