@@ -12,6 +12,7 @@ local DEFAULTS = {
   layout = {
     report_height = 2 / 3,
     claude_side = 'left',
+    orientation = 'auto',
     explorer_column = 'right',
     explorer_width = 1 / 4,
     file_beside_explorer = true,
@@ -256,6 +257,28 @@ T['resolve_config()']['refuses a side for Claude Code that is not left or right'
   expect.error(function()
     config.resolve_config({ layout = { claude_side = side } }, nil)
   end, "layout%.claude_side: expected 'left' or 'right'")
+end
+
+T['resolve_config()']['takes how the layout lies from either source, auto by default'] = function()
+  local from_global = config.resolve_config({ layout = { orientation = 'vertical' } }, nil)
+  local from_setup = config.resolve_config(nil, { layout = { orientation = 'horizontal' } })
+
+  eq(from_global.layout.orientation, 'vertical')
+  eq(from_setup.layout.orientation, 'horizontal')
+  eq(config.resolve_config(nil, nil).layout.orientation, 'auto')
+end
+
+T['resolve_config()']['refuses an orientation that is not auto, horizontal or vertical'] =
+  MiniTest.new_set({
+    parametrize = { { 'portrait' }, { '' }, { 'Vertical' }, { true }, { 1 }, { {} } },
+  })
+
+T['resolve_config()']['refuses an orientation that is not auto, horizontal or vertical']['as layout.orientation'] = function(
+  orientation
+)
+  expect.error(function()
+    config.resolve_config({ layout = { orientation = orientation } }, nil)
+  end, "layout%.orientation: expected 'auto', 'horizontal' or 'vertical'")
 end
 
 T['resolve_config()']['takes the side of the explorer column from either source, the right by default'] = function()

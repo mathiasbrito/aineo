@@ -132,6 +132,19 @@ local function is_claude_side(value)
   return vim.list_contains(CLAUDE_SIDES, value)
 end
 
+--- The values of `layout.orientation`: how the layout lies, in columns side
+--- by side, in bands stacked from top to bottom, or in bands while the
+--- screen is taller than wide.
+local ORIENTATIONS = { 'auto', 'horizontal', 'vertical' }
+
+--- Whether `value` names how the layout lies.
+---
+---@param value any
+---@return boolean
+local function is_orientation(value)
+  return vim.list_contains(ORIENTATIONS, value)
+end
+
 --- Whether `value` names where the explorer column is: a side of the screen,
 --- or `false` for none.
 ---
@@ -298,6 +311,12 @@ local SETTINGS = {
     default = 'left',
     validator = is_claude_side,
     expected = "'left' or 'right'",
+  },
+  {
+    name = 'layout.orientation',
+    default = 'auto',
+    validator = is_orientation,
+    expected = "'auto', 'horizontal' or 'vertical'",
   },
   {
     name = 'layout.explorer_column',
