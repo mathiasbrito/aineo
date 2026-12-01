@@ -275,6 +275,76 @@ the file column beside it on its left:
   change to `vim.g.aineo` is read the next time the layout opens or is
   restored, or at the next `\e` (|aineo-\e|).
 
+                                                     *aineo-layout-vertical*
+The vertical layout ~
+On a screen taller than wide, a monitor turned on its side say, the layout
+lies in bands stacked from top to bottom rather than in columns side by
+side, each band the whole width of the screen:
+
+     No file open                     A file or diff open
+    +------------------+----------+  +------------------+----------+
+    |  Agent Report    | Explorer |  |  Agent Report    | Explorer |
+    |                  |  (tree)  |  +------------------+          |
+    +------------------+          |  |  Input           |          |
+    |  Input           |          |  +------------------+----------+
+    +------------------+----------+  |  File band: a file, or a    |
+    |                             |  |  diff of one (full width)   |
+    |        Claude Code          |  +-----------------------------+
+    |        (terminal)           |  |        Claude Code          |
+    |                             |  |                             |
+    +-----------------------------+  +-----------------------------+
+
+- The panes band, at the top by default, holds the panes column and, beside
+  it, the explorer column on the side `layout.explorer_column` names, as tall
+  as the band and `layout.explorer_width` wide. The panes column shows what
+  it shows in columns: the Report over Input at `layout.report_height`, and
+  `\g`, `\pt`, `\x`, `\X`, `\e`, `\pw`, the office and the cheatsheet over it.
+  With the explorer column off, `false` or turned off by `\E`, the panes
+  column takes the whole width of its band.
+- The file band, while a file or a diff is open, lies between the other two.
+  Every file you open lands there, from the explorer, `\g`, the finder, a
+  walkthrough or a link, with its splits, and `q` closes it. The file band
+  always lies between, so `layout.file_beside_explorer` has nothing to choose
+  here.
+- Claude Code's band, at the bottom by default, the whole width.
+- With no file open, the panes band and Claude Code's band take half the
+  rows each; with one, the panes band takes about a quarter, the file band
+  about a third and Claude Code's band the rest, about two fifths. They keep
+  these shares as the editor is resized.
+
+`layout.orientation` (|aineo-config-layout.orientation|) says when the layout
+lies so. `'auto'`, the default, lies vertically while the screen is taller
+than wide: fewer columns than twice its lines, a cell being about twice as
+tall as it is wide. A resize of the editor across that line turns the layout
+at once, in every aineo tab. `'horizontal'` and `'vertical'` keep it one way
+whatever the screen's shape.
+
+`:Aineo layout vertical`, `:Aineo layout horizontal` and `:Aineo layout auto`
+(|:Aineo-layout|) lay every aineo tab out so at once, and a tab opened later
+too, for the editor's life; the setting is where a lasting choice lives. As a
+swap does (|aineo-layout-swap|), the windows move and nothing in them does:
+Claude Code's terminal and its session, Input's draft, every pane's buffer,
+the file band's files and splits, each window's cursor and the window the
+cursor is in stay. A zoom ends first, and Claude Code is given the size of
+its new window and redraws its screen. There is no default key; map
+`<Plug>(aineo-layout-vertical)`, `<Plug>(aineo-layout-horizontal)` and
+`<Plug>(aineo-layout-auto)` to keys of your own.
+
+Swapping and mirroring work on the bands. Claude Code's band is at the bottom
+with `layout.claude_side` (|aineo-config-layout.claude_side|) at its default,
+`'left'`, and at the top with `'right'`, and `:Aineo layout left` and
+`:Aineo layout right` put it so. `:Aineo layout swap` exchanges Claude
+Code's band and the panes band, the explorer column staying on its side.
+`:Aineo layout mirror` flips the stack end to end, Claude Code's band at the
+top, the file band, and the panes band at the bottom, and moves the explorer
+column to the other side of its band, as it moves it to the other edge of the
+screen in columns (|aineo-layout-mirror|). `\z` and `\Z` zoom as they do in
+columns (|aineo-zoom|, |aineo-zoom-full|): `\z` takes the rows of the panes
+column alone, the other bands keeping theirs. The file focus (|aineo-focus|)
+closes the panes column and gives its rows to the file band, Claude Code's
+band keeping its own; the explorer column, when it is on, stays at the top
+as a band of its own, the whole width, until the focus ends.
+
 The Report and Input wrap long lines between words, a wrapped line keeping
 its indent ('wrap', 'linebreak', 'breakindent'), whatever your own settings.
 In the Report a wrapped line continues under the `[` of its `[status]`, or
@@ -4211,9 +4281,19 @@ keeps the tab's claim, and the next start takes it up again (|aineo-tabs|).
 			restored open on those sides, for the editor's life.
 			Nothing changes but the places of the windows, and a
 			zoom ends. It makes no tab: with none, it only
-			records the sides. With any other word, or none, it
-			tells you, with one error, what `:Aineo layout`
-			takes. No key is mapped to it.
+			records the sides. Lying vertically, the same words
+			move the bands (|aineo-layout-vertical|).
+:Aineo layout vertical	Lays the layout out in bands stacked from top to
+:Aineo layout horizontal
+			bottom (`vertical`), in columns side by side
+:Aineo layout auto	(`horizontal`), or in bands while the screen is
+			taller than wide (`auto`), in every aineo tab at
+			once, for the editor's life
+			(|aineo-layout-vertical|). Nothing changes but the
+			places of the windows, and a zoom ends.
+			With any other word, or none, it tells you, with one
+			error, what `:Aineo layout` takes. No key is mapped
+			to it.
 
                                                              *:Aineo-explain*
 :[range]Aineo explain [issues] [tools] [new]
@@ -4792,6 +4872,21 @@ you turn the prefix off, or when a prefix key is yours: >lua
 			Does what `:Aineo layout mirror` does
 			(|:Aineo-layout|).
 
+                                               *<Plug>(aineo-layout-vertical)*
+<Plug>(aineo-layout-vertical)
+			Does what `:Aineo layout vertical` does
+			(|:Aineo-layout|).
+
+                                             *<Plug>(aineo-layout-horizontal)*
+<Plug>(aineo-layout-horizontal)
+			Does what `:Aineo layout horizontal` does
+			(|:Aineo-layout|).
+
+                                                   *<Plug>(aineo-layout-auto)*
+<Plug>(aineo-layout-auto)
+			Does what `:Aineo layout auto` does
+			(|:Aineo-layout|).
+
                                                         *<Plug>(aineo-office)*
 <Plug>(aineo-office)
 			Does what `:Aineo office` does (|:Aineo-office|).
@@ -5182,6 +5277,20 @@ layout.claude_side	`'left'` or `'right'`. Default: `'left'`
 			the panes column (|aineo-layout|) is on the other
 			side and the file column between them. `'right'`
 			mirrors the layout: panes, files, Claude Code.
+			Lying vertically, `'left'` puts Claude Code's band
+			at the bottom and `'right'` at the top
+			(|aineo-layout-vertical|).
+
+                                             *aineo-config-layout.orientation*
+layout.orientation	`'auto'`, `'horizontal'` or `'vertical'`.
+			Default: `'auto'`
+			How the layout lies (|aineo-layout-vertical|):
+			`'horizontal'` in columns side by side, `'vertical'`
+			in bands stacked from top to bottom, and `'auto'` in
+			bands while the screen is taller than wide, with
+			fewer columns than twice its lines, and in columns
+			otherwise, turning as the editor is resized across
+			that line.
 
                                          *aineo-config-layout.explorer_column*
 layout.explorer_column	`'left'`, `'right'` or `false`. Default: `'right'`

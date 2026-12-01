@@ -114,7 +114,7 @@ end
 T[':Aineo']['is described with every subcommand it takes'] = function()
   eq(
     child.lua_get('vim.api.nvim_get_commands({}).Aineo.definition'),
-    'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, layout swap|left|right, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet'
+    'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, layout swap|left|right|mirror|vertical|horizontal|auto, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet'
   )
 end
 

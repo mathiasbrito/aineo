@@ -14,7 +14,10 @@
 --- hold a column of the explorer's tree, at the outer edge of one side of the
 --- screen, as tall as the screen, whichever side Claude's column is on. The
 --- file focus closes the panes column and gives its cells to the file column
---- (`M.start_file_focus()`).
+--- (`M.start_file_focus()`). Lying vertically (`arrangement.orientation`),
+--- the same windows stack in bands the whole width of the screen: the panes
+--- column with the explorer column beside it, the file column between as the
+--- file band, and Claude's terminal (`aineo.layout.bands`).
 ---
 --- The layout shows the Claude and Report buffers, the changes pane's, the
 --- shell's terminal, the run pane's terminals, and the diffs it is asked to
@@ -30,10 +33,12 @@
 --- are called as fields too, with an Input of its own and handlers that act
 --- on its own windows and buffers only.
 
+local bands = require('aineo.layout.bands')
 local columns = require('aineo.layout.columns')
 local fresh_size = require('aineo.layout.fresh_size')
 local full_zoom = require('aineo.layout.full_zoom')
 local gutter = require('aineo.layout.gutter')
+local orientation = require('aineo.layout.orientation')
 local side = require('aineo.layout.side')
 local zoom = require('aineo.layout.zoom')
 
@@ -54,6 +59,7 @@ local zoom = require('aineo.layout.zoom')
 ---@field claude_redraw_on_resize? boolean whether Claude's terminal is sent Ctrl+L, which Claude Code answers by redrawing its whole screen, once it has been given a fresh size (`aineo.layout.fresh_size`); without it the layout keeps what it was handed last, true before any
 ---@field claude_is_ready? fun(): boolean whether Claude Code is ready for input, asked when the layout is about to send Claude's terminal Ctrl+L (`claude_redraw_on_resize`); without it the layout keeps the one it was handed last, and before any it sends none
 ---@field claude_statusline? string the 'statusline' Claude's window draws for Claude's terminal; without it the layout keeps the one it was handed last, and before any, Claude's window draws the user's own
+---@field orientation? aineo.layout.OrientationSetting how the layout lies: `'horizontal'`, its columns side by side; `'vertical'`, its bands stacked from top to bottom; `'auto'`, vertical while the screen is taller than wide (`aineo.layout.orientation`); without it the layout keeps the one it was handed last, horizontal before any
 
 ---@class aineo.layout.ChangesPane
 ---@field files integer the buffer the changes pane shows in the Report's window
@@ -111,6 +117,7 @@ local zoom = require('aineo.layout.zoom')
 ---@field claude_side fun(): aineo.layout.Side
 ---@field set_claude_side fun(claude_side: aineo.layout.Side)
 ---@field set_column_sides fun(claude_side: aineo.layout.Side, explorer_side?: aineo.layout.Side)
+---@field set_orientation fun(setting: aineo.layout.OrientationSetting)
 ---@field explorer_column fun(): aineo.layout.Side|false
 ---@field focus_explorer_column fun(arrangement: aineo.layout.Arrangement|fun(): aineo.layout.Arrangement)
 ---@field set_explorer_column fun(explorer_column: aineo.layout.Side|false, explorer_width: number, file_beside_explorer?: boolean)
@@ -129,6 +136,102 @@ local MIN_SHARED_EXPLORER_CELLS = 40
 --- What Claude Code reads as the request to redraw its whole screen: the
 --- control character Ctrl+L.
 local CTRL_L = '\012'
+
+---@type aineo.layout.Role[]
+local ROLES = { 'claude', 'report', 'input' }
+
+--- What the layout tells the user, as a warning, when the screen has no room
+--- for the windows of `%d` of the run pane's terminals, which stay hidden.
+local NO_ROOM_FOR_RUN = 'aineo: the run pane has no room for %d more terminals; they run on, hidden'
+
+--- The roles of the right column's two windows, which show one pane at a
+--- time.
+---@type aineo.layout.Role[]
+local RIGHT_COLUMN_ROLES = { 'report', 'input' }
+
+--- The buffer each pane shows in each of the right column's windows it
+--- shows, named as `state.buffers` keys them, by the window's role. The
+--- terminal, run and explorer panes show one window, the Report's, and none
+--- for Input; the walkthrough pane shows its own buffer in the Report's
+--- window and Input in Input's; the run pane opens more windows below the
+--- Report's, which are no role of the layout.
+---@type table<aineo.layout.Pane, table<aineo.layout.Role, string>>
+local PANE_BUFFERS = {
+  agent = { report = 'report', input = 'input' },
+  changes = { report = 'files', input = 'commits' },
+  terminal = { report = 'shell' },
+  run = { report = 'run' },
+  explorer = { report = 'explorer' },
+  walkthrough = { report = 'walkthrough', input = 'input' },
+}
+
+--- The options that make a window wrap long lines between words, a wrapped
+--- line keeping its indent.
+local WORD_WRAP = { 'wrap', 'linebreak', 'breakindent' }
+
+--- The line numbers of a window that shows none.
+---@type aineo.layout.LineNumbers
+local NO_LINE_NUMBERS = { number = false, relativenumber = false }
+
+--- The line numbers Claude's window is given when the toggle shows line
+--- numbers it never hid.
+---@type aineo.layout.LineNumbers
+local ABSOLUTE_LINE_NUMBERS = { number = true, relativenumber = false }
+
+--- What `M.show_pane()` raises when, the layout opened, the buffers of the
+--- pane asked for are not there to show, by pane.
+---@type table<aineo.layout.Pane, string>
+local MISSING_BUFFERS_ERROR = {
+  changes = "arrangement.changes: expected the changes pane's buffers, and none was handed",
+  terminal = "arrangement.shell: expected the shell's terminal buffer, and none was handed",
+  run = "arrangement.run: expected the run pane's terminals, and none was handed",
+  explorer = "arrangement.explorer: expected the explorer's buffer, and none was handed",
+  walkthrough = "arrangement.walkthrough: expected the walkthrough pane's buffer, and none was handed",
+}
+
+--- The role of the right column's window the cursor lands in as a pane is
+--- focused (`M.focus_pane()`): the Report's window under the agent pane,
+--- and under the terminal, run, explorer and walkthrough panes, which show
+--- the shell, the first terminal, the tree and the plan; Input's, which
+--- shows the commits, under the changes pane.
+---@type table<aineo.layout.Pane, aineo.layout.Role>
+local PANE_LANDING = {
+  agent = 'report',
+  changes = 'input',
+  terminal = 'report',
+  run = 'report',
+  explorer = 'report',
+  walkthrough = 'report',
+}
+
+--- What `M.focus_explorer_column()` raises when, the layout opened, it has
+--- no explorer column to move the cursor to.
+local NO_EXPLORER_COLUMN =
+  'arrangement.explorer_column: expected a side, the explorer column was asked for'
+
+--- What closing the file column tells the user when a file in it holds
+--- unsaved changes, by the file's name.
+local UNSAVED_FILE_KEPT = 'aineo: %s has unsaved changes; the file column stays open'
+
+--- What `M.toggle_claude_numbers()` tells the user when the layout has no
+--- Claude window.
+local NO_CLAUDE_WINDOW =
+  'aineo: no line numbers toggled — there is no Claude window; open aineo’s layout to make one'
+
+--- What `M.toggle_zoom()` tells the user, as a warning, when the cursor is
+--- in none of the right column's windows.
+local NOT_IN_THE_COLUMN =
+  'aineo: nothing zoomed — the cursor is in none of the windows aineo shows in the panes column (the agent, changes, terminal, run and explorer panes)'
+
+--- What `M.toggle_full_zoom()` tells the user, as a warning, when the cursor
+--- is in no window it can zoom.
+local NOTHING_TO_ZOOM_FULLY =
+  'aineo: nothing zoomed — the cursor is in no window of an aineo tab page, or in a floating window'
+
+--- What `M.start_file_focus()` tells the user, as a warning, when none of
+--- the layout's windows is open.
+local NO_LAYOUT_TO_FOCUS =
+  'aineo: no file focus — aineo’s layout is not open in this tab page; open it first'
 
 --- Makes a layout: its state, and the functions that act on it, and the
 --- function that lets it go (`let_go()`).
@@ -176,6 +279,10 @@ local function make_layout(input_name, group_name)
   local state = {
     ---@type aineo.layout.Side
     claude_side = side.DEFAULT,
+    ---@type aineo.layout.OrientationSetting
+    orientation = orientation.DEFAULT,
+    ---@type aineo.layout.Orientation
+    laid_out_in = 'horizontal',
     ---@type table<aineo.layout.Role, integer>
     windows = {},
     ---@type table<aineo.layout.Role|'files'|'commits'|'shell'|'run'|'explorer'|'walkthrough', integer>
@@ -255,35 +362,6 @@ local function make_layout(input_name, group_name)
     end
     return nil
   end
-
-  ---@type aineo.layout.Role[]
-  local ROLES = { 'claude', 'report', 'input' }
-
-  --- What the layout tells the user, as a warning, when the screen has no room
-  --- for the windows of `%d` of the run pane's terminals, which stay hidden.
-  local NO_ROOM_FOR_RUN =
-    'aineo: the run pane has no room for %d more terminals; they run on, hidden'
-
-  --- The roles of the right column's two windows, which show one pane at a
-  --- time.
-  ---@type aineo.layout.Role[]
-  local RIGHT_COLUMN_ROLES = { 'report', 'input' }
-
-  --- The buffer each pane shows in each of the right column's windows it
-  --- shows, named as `state.buffers` keys them, by the window's role. The
-  --- terminal, run and explorer panes show one window, the Report's, and none
-  --- for Input; the walkthrough pane shows its own buffer in the Report's
-  --- window and Input in Input's; the run pane opens more windows below the
-  --- Report's, which are no role of the layout.
-  ---@type table<aineo.layout.Pane, table<aineo.layout.Role, string>>
-  local PANE_BUFFERS = {
-    agent = { report = 'report', input = 'input' },
-    changes = { report = 'files', input = 'commits' },
-    terminal = { report = 'shell' },
-    run = { report = 'run' },
-    explorer = { report = 'explorer' },
-    walkthrough = { report = 'walkthrough', input = 'input' },
-  }
 
   --- The roles of the right column's windows `pane` shows, the Report's
   --- first.
@@ -404,20 +482,37 @@ local function make_layout(input_name, group_name)
     return vim.iter(state.run_windows):find(vim.api.nvim_win_is_valid)
   end
 
-  --- The direction that splits a window to the outer edge of the screen on
-  --- Claude's side, which is the side Claude's column is on.
+  --- Whether the layout's windows lie in bands stacked from top to bottom.
   ---
-  ---@return aineo.layout.Side
-  local function claude_edge()
-    return state.claude_side
+  ---@return boolean
+  local function is_vertical()
+    return state.laid_out_in == 'vertical'
+  end
+
+  --- The orientation the layout's setting asks for on the screen as it is now
+  --- (`aineo.layout.orientation`'s `resolve()`).
+  ---
+  ---@return aineo.layout.Orientation
+  local function wanted_orientation()
+    return orientation.resolve(state.orientation, { columns = vim.o.columns, lines = vim.o.lines })
   end
 
   --- The direction that splits a window to the outer edge of the screen on
-  --- the right column's side, across from Claude's.
+  --- Claude's side: the side Claude's column is on, or, lying vertically, the
+  --- bottom or the top Claude's band is at.
   ---
-  ---@return aineo.layout.Side
+  ---@return aineo.layout.Edge
+  local function claude_edge()
+    return orientation.claude_edge(state.laid_out_in, state.claude_side)
+  end
+
+  --- The direction that splits a window to the outer edge of the screen on
+  --- the right column's side, across from Claude's: the panes band's edge,
+  --- lying vertically.
+  ---
+  ---@return aineo.layout.Edge
   local function right_column_edge()
-    return side.opposite(state.claude_side)
+    return orientation.opposite(claude_edge())
   end
 
   --- Whether the explorer column's window exists.
@@ -425,6 +520,51 @@ local function make_layout(input_name, group_name)
   ---@return boolean
   local function has_explorer_column()
     return state.explorer_window ~= nil and vim.api.nvim_win_is_valid(state.explorer_window)
+  end
+
+  --- The layout's windows as its bands hold them while it lies vertically
+  --- (`aineo.layout.bands`): those of the panes band — the Report's, Input's,
+  --- those the run pane opened below the Report's and the explorer
+  --- column's — and Claude's, those that exist.
+  ---
+  ---@return aineo.layout.BandWindows
+  local function band_windows()
+    local panes = vim
+      .iter({ 'report', 'input' })
+      :filter(has_window)
+      :map(function(role)
+        return state.windows[role]
+      end)
+      :totable()
+    vim.list_extend(panes, vim.tbl_filter(vim.api.nvim_win_is_valid, state.run_windows))
+    local held = existing_windows()
+    if has_explorer_column() then
+      table.insert(panes, state.explorer_window)
+      table.insert(held, state.explorer_window)
+    end
+    return {
+      tab = layout_tab(),
+      held = held,
+      panes = panes,
+      claude = has_window('claude') and { state.windows.claude } or {},
+      claude_below = claude_edge() == 'below',
+    }
+  end
+
+  --- Runs `action` and returns what it returns: lying vertically, with no
+  --- window of the layout's tab keeping its height while it runs
+  --- (`aineo.layout.bands`' `sizing_in_order()`), so that the heights it sets
+  --- take their rows from the window next to each, inside the panes column or
+  --- the band, rather than from the file band.
+  ---
+  ---@generic T
+  ---@param action fun(): T
+  ---@return T result
+  local function sizing_in_order(action)
+    if is_vertical() then
+      return bands.sizing_in_order(layout_tab(), action)
+    end
+    return action()
   end
 
   --- The explorer column's width in cells at the screen's width now: the
@@ -446,10 +586,15 @@ local function make_layout(input_name, group_name)
   --- that holds the layout's windows, the explorer column's not among them;
   --- with Claude's window closed, those on the file side of the right column,
   --- and with both of the right column's closed, those on the file side of
-  --- Claude's. None when no column lies there.
+  --- Claude's. None when no column lies there. Lying vertically, the windows
+  --- of the file band, between the panes band and Claude's
+  --- (`aineo.layout.bands`' `windows_in()`).
   ---
   ---@return integer[] windows
   local function centre_file_column_windows()
+    if is_vertical() then
+      return bands.windows_in(band_windows(), 'file')
+    end
     local tree = vim.fn.winlayout(vim.api.nvim_tabpage_get_number(layout_tab()))
     local left = has_window('claude') and state.windows.claude or nil
     local right = right_column_window()
@@ -481,11 +626,12 @@ local function make_layout(input_name, group_name)
   --- The file column's windows when it lies beside the explorer column,
   --- top to bottom: those of the columns between the explorer column, or the
   --- edge of the screen when its window is closed, and the layout's column
-  --- nearest it. None when the layout has no explorer column.
+  --- nearest it. None when the layout has no explorer column, and while it
+  --- lies vertically, where the file band lies between the other two.
   ---
   ---@return integer[] windows
   local function file_column_windows_beside_explorer()
-    if not state.explorer_column then
+    if not state.explorer_column or is_vertical() then
       return {}
     end
     local tree = vim.fn.winlayout(vim.api.nvim_tabpage_get_number(layout_tab()))
@@ -522,12 +668,14 @@ local function make_layout(input_name, group_name)
   end
 
   --- Whether the file column belongs beside the explorer column: the settings
-  --- put it there (`settings_put_file_column_beside_explorer()`) and the
-  --- explorer column is open.
+  --- put it there (`settings_put_file_column_beside_explorer()`), the
+  --- explorer column is open, and the layout lies horizontally — lying
+  --- vertically, the file band always lies between the other two.
   ---
   ---@return boolean
   local function wants_file_column_beside_explorer()
-    return settings_put_file_column_beside_explorer()
+    return not is_vertical()
+      and settings_put_file_column_beside_explorer()
       and state.explorer_column ~= false
       and has_explorer_column()
   end
@@ -744,7 +892,10 @@ local function make_layout(input_name, group_name)
   --- Claude's column the width it had as the focus began
   --- (`state.file_focus.claude_width`), and the file column the cells that
   --- remain, less the separator. Changes nothing without a file column or
-  --- Claude's window.
+  --- Claude's window. Lying vertically, where every band is as wide as the
+  --- screen, the widths change nothing either: the file band below the panes
+  --- column takes its rows as its windows close, and Claude's band, whose
+  --- height is kept, keeps its own.
   local function size_focused_columns()
     local claude_width = state.file_focus.claude_width
     if not (claude_width and has_window('claude') and has_file_column()) then
@@ -781,10 +932,6 @@ local function make_layout(input_name, group_name)
     end
   end
 
-  --- The options that make a window wrap long lines between words, a wrapped
-  --- line keeping its indent.
-  local WORD_WRAP = { 'wrap', 'linebreak', 'breakindent' }
-
   --- Makes the Report's and Input's windows wrap long lines between words, a
   --- wrapped line keeping its indent, for the buffer each shows, as `:setlocal`
   --- does, while they show the agent pane: another buffer shown in either
@@ -801,15 +948,6 @@ local function make_layout(input_name, group_name)
       end
     end
   end
-
-  --- The line numbers of a window that shows none.
-  ---@type aineo.layout.LineNumbers
-  local NO_LINE_NUMBERS = { number = false, relativenumber = false }
-
-  --- The line numbers Claude's window is given when the toggle shows line
-  --- numbers it never hid.
-  ---@type aineo.layout.LineNumbers
-  local ABSOLUTE_LINE_NUMBERS = { number = true, relativenumber = false }
 
   --- The line numbers `window` shows.
   ---
@@ -1027,7 +1165,9 @@ local function make_layout(input_name, group_name)
   --- neighbours already.
   local function end_zoom()
     if is_zoom_of_column() then
-      zoom.restore(state.zoom)
+      sizing_in_order(function()
+        zoom.restore(state.zoom)
+      end)
     end
     state.zoom = nil
   end
@@ -1111,7 +1251,9 @@ local function make_layout(input_name, group_name)
   --- top one when it lies above the layout's first window, and its height, to put it back with `put_across_the_screen()` after a window
   --- opened or moved to the screen's edge, which `nvim_open_win()` and
   --- `nvim_win_set_config()` with `win = -1` do over the whole tab page,
-  --- across such a window too.
+  --- across such a window too. Lying vertically, a window showing a file or
+  --- a diff the layout showed is the file band's, as wide as the screen as
+  --- every band is, and none of these.
   ---
   ---@return aineo.layout.AcrossTheScreen[] across
   local function windows_across_the_screen()
@@ -1122,10 +1264,12 @@ local function make_layout(input_name, group_name)
     end
     local across = {}
     for _, window in ipairs(windows) do
+      local buffer = vim.api.nvim_win_get_buf(window)
       if
         not role_of(window)
         and window ~= state.explorer_window
         and vim.api.nvim_win_get_width(window) == vim.o.columns
+        and not (is_vertical() and (is_file(buffer) or state.diffs[buffer]))
       then
         table.insert(across, {
           window = window,
@@ -1180,11 +1324,23 @@ local function make_layout(input_name, group_name)
   --- row of the tab that holds the layout's windows; none when no row does.
   --- Read from the tab as it is now, so that it is read for both columns
   --- before either moves: a window across the screen below the row turns the
-  --- column the other moves to the edge into the whole old row.
+  --- column the other moves to the edge into the whole old row. Lying
+  --- vertically, the windows of the band `window` stands for: Claude's band
+  --- for Claude's window, the explorer column's alone for its own, and the
+  --- panes column's (`column_windows()`) for any other.
   ---
   ---@param window integer
   ---@return integer[] members
   local function column_members(window)
+    if is_vertical() then
+      if window == state.explorer_window then
+        return { window }
+      end
+      if window == state.windows.claude then
+        return bands.windows_in(band_windows(), 'claude')
+      end
+      return column_windows()
+    end
     local tree = vim.fn.winlayout(vim.api.nvim_tabpage_get_number(layout_tab()))
     return columns.windows_of_column_holding(tree, existing_windows(), window)
   end
@@ -1208,12 +1364,48 @@ local function make_layout(input_name, group_name)
     end
   end
 
+  --- Puts the layout's windows in bands stacked from top to bottom, in one
+  --- pass over its tab page (`aineo.layout.bands`' `place()`), reading them
+  --- as the columns or the bands they lie in now (`column_members()`):
+  --- Claude's band at the bottom of the screen with Claude on the side it
+  --- takes by default, else at the top, and the panes band at the other
+  --- edge, the explorer column, when it is open, beside the panes column on
+  --- its side; every other window stays, which leaves the file band between.
+  --- Windows across the screen keep their place.
+  local function place_bands()
+    local right = right_column_window()
+    local explorer_side = state.explorer_column
+    local plan = {
+      claude = has_window('claude') and column_members(state.windows.claude) or {},
+      claude_edge = orientation.claude_edge('vertical', state.claude_side),
+      panes = right and column_members(right) or {},
+      explorer = explorer_side and has_explorer_column() and state.explorer_window or nil,
+      explorer_side = explorer_side or side.DEFAULT,
+    }
+    keeping_across_the_screen(function()
+      bands.place(plan)
+    end)
+  end
+
   --- Moves the explorer column back to the outer edge of its side when a
   --- column opened beyond it, as Claude's does at the edge of the screen: it
   --- is left alone while it is outermost, or when no row of the tab holds the
-  --- layout's windows and it.
+  --- layout's windows and it. Lying vertically, puts the bands back in place
+  --- (`place_bands()`) when the explorer column no longer stands beside the
+  --- panes column alone, as when a window of the panes column opens again at
+  --- the top of the screen; with the panes column closed, as the file focus
+  --- closes it, the explorer column is left where it is, a band of its own.
   local function keep_explorer_outermost()
     if not has_explorer_column() or not state.explorer_column then
+      return
+    end
+    if is_vertical() then
+      local panes = column_windows()
+      if
+        #panes > 0 and not bands.has_explorer_beside(layout_tab(), state.explorer_window, panes)
+      then
+        place_bands()
+      end
       return
     end
     local held = vim.list_extend(existing_windows(), { state.explorer_window })
@@ -1346,22 +1538,24 @@ local function make_layout(input_name, group_name)
     end
   end
 
-  --- Puts the layout's proportions back: the columns' widths, the Report's
-  --- share of the right column's rows when Input's window shows, and the
-  --- equal shares of the run pane's stack; with the right column zoomed, the
-  --- zoom is kept in their place (`keep_zoom()`), and with a window zoomed
-  --- fully, that zoom is kept in place of all of them (`keep_full_zoom()`).
-  local function apply_proportions()
-    if keep_full_zoom() then
-      return
+  --- Sizes the layout's windows to its proportions, outside a full zoom and
+  --- the file focus applied: the columns' widths, or, lying vertically, the
+  --- explorer column's width, when it is open, and the bands' heights, twice,
+  --- since a window given its size takes the cells of its neighbours
+  --- (`aineo.layout.bands`' `size()`); the Report's share of the right
+  --- column's rows when Input's window shows, and the equal shares of the run
+  --- pane's stack; with the right column zoomed, the zoom is kept in place of
+  --- the last two (`keep_zoom()`).
+  local function size_to_proportions()
+    if is_vertical() then
+      if has_explorer_column() then
+        vim.api.nvim_win_set_width(state.explorer_window, explorer_cells())
+      end
+      bands.size(band_windows())
+      bands.size(band_windows())
+    else
+      size_columns()
     end
-    keep_explorer_outermost()
-    keep_file_column_in_place()
-    if is_file_focus_applied() then
-      size_focused_columns()
-      return
-    end
-    size_columns()
     if state.file_focus and has_window('claude') then
       state.file_focus.claude_width = vim.api.nvim_win_get_width(state.windows.claude)
     end
@@ -1372,6 +1566,25 @@ local function make_layout(input_name, group_name)
       size_right_column()
     end
     equalize_run_windows()
+  end
+
+  --- Puts the layout's proportions back: the columns' widths, or the bands'
+  --- heights lying vertically, the Report's share of the right column's rows
+  --- when Input's window shows, and the equal shares of the run pane's stack
+  --- (`size_to_proportions()`); with the right column zoomed, the zoom is kept
+  --- in their place (`keep_zoom()`), and with a window zoomed fully, that zoom
+  --- is kept in place of all of them (`keep_full_zoom()`).
+  local function apply_proportions()
+    if keep_full_zoom() then
+      return
+    end
+    keep_explorer_outermost()
+    keep_file_column_in_place()
+    if is_file_focus_applied() then
+      size_focused_columns()
+      return
+    end
+    sizing_in_order(size_to_proportions)
   end
 
   --- Ends the full zoom, if a window is zoomed fully. When the tab page holds
@@ -1400,6 +1613,42 @@ local function make_layout(input_name, group_name)
     end
   end
 
+  --- Lays the layout's windows out in `target`, in the tab page of the layout
+  --- whether or not it is the one shown, read from where they lie now: in
+  --- bands (`place_bands()`), or in columns again (`place_columns()`), the
+  --- file column between Claude's and the right one until the proportions
+  --- put it where it belongs (`keep_file_column_in_place()`). The windows
+  --- move, never their buffers, jobs or splits, and the cursor stays in the
+  --- window it was in. A zoom ends first, its sizes not given back. Sizes
+  --- nothing: the caller puts the proportions back. With no window of the
+  --- layout open, only the orientation is recorded, for the layout to open
+  --- in. Changes nothing when the layout lies in `target` already.
+  ---
+  ---@param target aineo.layout.Orientation
+  local function lay_out_in(target)
+    if target == state.laid_out_in then
+      return
+    end
+    if not has_any_window() then
+      state.laid_out_in = target
+      return
+    end
+    vim.api.nvim_win_call(existing_windows()[1], function()
+      end_full_zoom()
+      end_zoom()
+      if target == 'vertical' then
+        place_bands()
+      else
+        place_columns({
+          claude_side = state.claude_side,
+          explorer_side = state.explorer_column or nil,
+          beside = false,
+        })
+      end
+      state.laid_out_in = target
+    end)
+  end
+
   --- Closes the panes column and gives its cells to the file column, for a
   --- file focus that waits for a file column (`M.start_file_focus()`). Defined
   --- below.
@@ -1416,8 +1665,14 @@ local function make_layout(input_name, group_name)
   --- gone. A full zoom whose window is gone ends first (`end_full_zoom()`),
   --- the layout open or not. A file focus that waits for a file column
   --- (`M.start_file_focus()`) is applied once one is open, and an applied
-  --- focus whose file column is gone gives the panes column back.
+  --- focus whose file column is gone gives the panes column back. Before
+  --- any of it, the windows are laid out in the orientation the setting asks
+  --- for on the screen as it is (`lay_out_in()`), as the `'auto'` setting
+  --- turns the layout when the screen turns taller than wide or wide again.
   local function keep_proportions()
+    if has_any_window() then
+      lay_out_in(wanted_orientation())
+    end
     if state.full_zoom and not vim.api.nvim_win_is_valid(state.full_zoom.window) then
       end_full_zoom()
     end
@@ -1475,8 +1730,13 @@ local function make_layout(input_name, group_name)
   --- side, stays outermost there, and the file column, which does not move,
   --- stays between Claude's column and the right one or beside the explorer
   --- column. With `explorer_side`, the explorer column of a layout that has one
-  --- goes to that side in the same pass. With no window of the layout open,
-  --- only the sides are recorded, for the layout to open on.
+  --- goes to that side in the same pass. Lying vertically, the bands move
+  --- instead (`place_bands()`): Claude's to the bottom for the side Claude
+  --- takes by default and to the top for the other, the panes band to the
+  --- other edge with the explorer column beside the panes column on its side,
+  --- and the file band between; the bands then take the layout's proportions.
+  --- With no window of the layout open, only the sides are recorded, for the
+  --- layout to open on.
   ---
   ---@param target aineo.layout.Side
   ---@param explorer_side? aineo.layout.Side the side the explorer column goes to too, when the layout has one
@@ -1491,13 +1751,17 @@ local function make_layout(input_name, group_name)
     vim.api.nvim_win_call(existing_windows()[1], function()
       end_full_zoom()
       end_zoom()
-      local sizes = sizes_of_tab_windows()
-      place_columns({
-        claude_side = target,
-        explorer_side = state.explorer_column or nil,
-        beside = wants_file_column_beside_explorer(),
-      })
-      restore_sizes(sizes)
+      if is_vertical() then
+        place_bands()
+      else
+        local sizes = sizes_of_tab_windows()
+        place_columns({
+          claude_side = target,
+          explorer_side = state.explorer_column or nil,
+          beside = wants_file_column_beside_explorer(),
+        })
+        restore_sizes(sizes)
+      end
       if is_laid_out() then
         apply_proportions()
       end
@@ -1897,7 +2161,9 @@ local function make_layout(input_name, group_name)
 
   --- Opens the explorer column: a window showing the explorer's buffer, as
   --- tall as the screen, at the outer edge on the side the column is on, its
-  --- width fixed. The cursor stays where it is.
+  --- width fixed; lying vertically, it then moves beside the panes column in
+  --- the panes band, as tall as the band (`place_bands()`). The cursor stays
+  --- where it is.
   local function open_explorer_column()
     state.explorer_window = keeping_across_the_screen(function()
       return vim.api.nvim_open_win(
@@ -1907,6 +2173,9 @@ local function make_layout(input_name, group_name)
       )
     end)
     vim.wo[state.explorer_window].winfixwidth = true
+    if is_vertical() then
+      place_bands()
+    end
   end
 
   --- Moves the cursor of the explorer column's tab page, when it is in the
@@ -2166,9 +2435,12 @@ local function make_layout(input_name, group_name)
   --- layout's tab page is not the one shown: its windows still have the sizes
   --- of the old editor, and the proportions of the new one would squeeze them
   --- and tell Claude's terminal a width the window never has. They are put back
-  --- when the tab is entered.
+  --- when the tab is entered. The windows of a tab page not shown are laid
+  --- out in the orientation the setting asks for on the new screen at once
+  --- (`lay_out_in()`), and sized when the tab is entered.
   local function keep_proportions_of_the_tab_shown()
     if has_any_window() and layout_tab() ~= vim.api.nvim_get_current_tabpage() then
+      lay_out_in(wanted_orientation())
       return
     end
     keep_proportions()
@@ -2272,6 +2544,7 @@ local function make_layout(input_name, group_name)
     end
     state.explorer_width = arrangement.explorer_width or state.explorer_width
     take_file_beside_explorer(arrangement.file_beside_explorer)
+    state.orientation = arrangement.orientation or state.orientation
     if arrangement.panel_numbers ~= nil then
       state.panel_numbers = arrangement.panel_numbers
     end
@@ -2397,6 +2670,13 @@ local function make_layout(input_name, group_name)
       side.is_side,
       true,
       "'left' or 'right'"
+    )
+    vim.validate(
+      'arrangement.orientation',
+      arrangement.orientation,
+      orientation.is_setting,
+      true,
+      "'auto', 'horizontal' or 'vertical'"
     )
     vim.validate('arrangement.changes', arrangement.changes, 'table', true)
     vim.validate('arrangement.claude_statusline', arrangement.claude_statusline, 'string', true)
@@ -3162,17 +3442,6 @@ local function make_layout(input_name, group_name)
     )
   end
 
-  --- What `M.show_pane()` raises when, the layout opened, the buffers of the
-  --- pane asked for are not there to show, by pane.
-  ---@type table<aineo.layout.Pane, string>
-  local MISSING_BUFFERS_ERROR = {
-    changes = "arrangement.changes: expected the changes pane's buffers, and none was handed",
-    terminal = "arrangement.shell: expected the shell's terminal buffer, and none was handed",
-    run = "arrangement.run: expected the run pane's terminals, and none was handed",
-    explorer = "arrangement.explorer: expected the explorer's buffer, and none was handed",
-    walkthrough = "arrangement.walkthrough: expected the walkthrough pane's buffer, and none was handed",
-  }
-
   --- Opens the layout in the current tab: `arrangement.claude` in a column on
   --- the left taking half the columns, `arrangement.report` above the Input
   --- buffer in a column on the right, the Report taking
@@ -3299,6 +3568,20 @@ local function make_layout(input_name, group_name)
   --- process ends, or by the next `open()`, which `focus()` and `show_pane()`
   --- call when a window is gone.
   ---
+  --- With `arrangement.orientation` `'vertical'`, or `'auto'` on a screen
+  --- taller than wide (`aineo.layout.orientation`), the layout lies in bands
+  --- stacked from top to bottom, each the whole width of the screen: the
+  --- panes band, the panes column with the explorer column beside it on its
+  --- side as tall as the band; the file band between while a file or a diff
+  --- is open, where every file lands; and Claude's band — Claude's at the
+  --- bottom on the side it takes by default and at the top on the other, the
+  --- panes band at the other end. The panes band and Claude's take half the
+  --- rows each, and with the file band about a quarter, a third and the rest
+  --- (`aineo.layout.bands`' `rows_of()`). Handed again with another
+  --- orientation, or, under `'auto'`, the editor resized across that shape,
+  --- the windows move to it as `M.set_orientation()` moves them, in a tab page
+  --- not shown too.
+  ---
   --- Opening the layout ends the file focus (`M.start_file_focus()`): the
   --- panes column opens again with the windows of the pane shown, and
   --- Claude's terminal is given a fresh size when the focus was applied,
@@ -3308,6 +3591,8 @@ local function make_layout(input_name, group_name)
   --- `arrangement` is not a table, `claude` or `report` is not an existing
   --- buffer, `report_height` is not a number strictly between 0 and 1,
   --- `claude_side`, when given, is neither `'left'` nor `'right'`,
+  --- `orientation`, when given, is none of `'auto'`, `'horizontal'` and
+  --- `'vertical'`,
   --- `explorer_column`, when given, is neither a side nor `false`,
   --- `explorer_width`, when given, is neither a positive whole number nor a share strictly between 0 and 1,
   --- `file_beside_explorer`, when given, is not a boolean, the
@@ -3342,10 +3627,12 @@ local function make_layout(input_name, group_name)
       if wanted_side ~= state.claude_side then
         move_columns_to(wanted_side)
       end
+      lay_out_in(wanted_orientation())
       reopen_closed_windows()
       show_buffers()
     else
       state.claude_side = wanted_side
+      state.laid_out_in = wanted_orientation()
       build()
     end
     remember_file_parts()
@@ -3576,21 +3863,6 @@ local function make_layout(input_name, group_name)
     return state.pane
   end
 
-  --- The role of the right column's window the cursor lands in as a pane is
-  --- focused (`M.focus_pane()`): the Report's window under the agent pane,
-  --- and under the terminal, run, explorer and walkthrough panes, which show
-  --- the shell, the first terminal, the tree and the plan; Input's, which
-  --- shows the commits, under the changes pane.
-  ---@type table<aineo.layout.Pane, aineo.layout.Role>
-  local PANE_LANDING = {
-    agent = 'report',
-    changes = 'input',
-    terminal = 'report',
-    run = 'report',
-    explorer = 'report',
-    walkthrough = 'report',
-  }
-
   --- Shows `pane` as `M.show_pane()` does, then moves the cursor to the window
   --- the pane lands it in: the Report's window under the agent pane and
   --- under the terminal pane, which shows the shell there and enters no mode,
@@ -3611,11 +3883,6 @@ local function make_layout(input_name, group_name)
     M.show_pane(pane, arrangement)
     vim.api.nvim_set_current_win(state.windows[PANE_LANDING[pane]])
   end
-
-  --- What `M.focus_explorer_column()` raises when, the layout opened, it has
-  --- no explorer column to move the cursor to.
-  local NO_EXPLORER_COLUMN =
-    'arrangement.explorer_column: expected a side, the explorer column was asked for'
 
   --- Moves the cursor into the explorer column, opening the layout with
   --- `arrangement` first when the layout is not open or the column is gone, in
@@ -3721,10 +3988,6 @@ local function make_layout(input_name, group_name)
     return vim.list_contains(file_column_windows(), window)
   end
 
-  --- What closing the file column tells the user when a file in it holds
-  --- unsaved changes, by the file's name.
-  local UNSAVED_FILE_KEPT = 'aineo: %s has unsaved changes; the file column stays open'
-
   --- Closes the windows of the file column that show a file or a diff
   --- (`windows_taking_files()`), as `:q` closes one: the layout's
   --- proportions are put back and an applied file focus gives the panes
@@ -3795,11 +4058,6 @@ local function make_layout(input_name, group_name)
     keep_claude_statusline()
   end
 
-  --- What `M.toggle_claude_numbers()` tells the user when the layout has no
-  --- Claude window.
-  local NO_CLAUDE_WINDOW =
-    'aineo: no line numbers toggled — there is no Claude window; open aineo’s layout to make one'
-
   --- Hides the line numbers of the layout's Claude window, 'number' and
   --- 'relativenumber', when it shows either (the panels show none until
   --- `M.set_panel_numbers()` shows them), and shows those it showed before
@@ -3838,11 +4096,6 @@ local function make_layout(input_name, group_name)
     end
     show_claude_numbers(state.windows.claude)
   end
-
-  --- What `M.toggle_zoom()` tells the user, as a warning, when the cursor is
-  --- in none of the right column's windows.
-  local NOT_IN_THE_COLUMN =
-    'aineo: nothing zoomed — the cursor is in none of the windows aineo shows in the panes column (the agent, changes, terminal, run and explorer panes)'
 
   --- Whether the layout is zoomed now: a window of the right column
   --- (`M.toggle_zoom()`), or a window over the whole tab page
@@ -3891,14 +4144,11 @@ local function make_layout(input_name, group_name)
     local zoomed = is_zoom_of_column() and state.zoom.window or nil
     end_zoom()
     if zoomed ~= current then
-      state.zoom = zoom.start(column_windows(), current)
+      state.zoom = sizing_in_order(function()
+        return zoom.start(column_windows(), current)
+      end)
     end
   end
-
-  --- What `M.toggle_full_zoom()` tells the user, as a warning, when the cursor
-  --- is in no window it can zoom.
-  local NOTHING_TO_ZOOM_FULLY =
-    'aineo: nothing zoomed — the cursor is in no window of an aineo tab page, or in a floating window'
 
   --- Whether `window` is one the layout's tab page holds, not floating.
   ---
@@ -4062,6 +4312,43 @@ local function make_layout(input_name, group_name)
     end
   end
 
+  --- Lays the layout out as `setting` says, in the layout's tab page whether
+  --- or not it is shown, and keeps it so for the layout's life, as handing it
+  --- with the arrangement does (`arrangement.orientation`): `'horizontal'` in
+  --- columns side by side; `'vertical'` in bands stacked from top to bottom,
+  --- the panes band and Claude's at the edges Claude's side gives them and
+  --- the file band between; `'auto'` vertical while the screen is taller than
+  --- wide, which a resize of the editor across that line changes then. As a
+  --- swap does (`M.set_claude_side()`), the windows move, never their
+  --- buffers, jobs or splits, the cursor and the tab page shown stay, a zoom
+  --- ends first, its sizes not given back, and the layout takes its
+  --- proportions; Claude's terminal is then given a fresh size. With none of
+  --- the layout's windows open, the layout opens so next (`M.open()`). Asked
+  --- for the orientation it lies in, it changes nothing.
+  ---
+  --- Raises an error naming `orientation` when `setting` is none of the three.
+  ---
+  ---@param setting aineo.layout.OrientationSetting
+  function M.set_orientation(setting)
+    vim.validate(
+      'orientation',
+      setting,
+      orientation.is_setting,
+      false,
+      "'auto', 'horizontal' or 'vertical'"
+    )
+    state.orientation = setting
+    local target = wanted_orientation()
+    if target == state.laid_out_in then
+      return
+    end
+    lay_out_in(target)
+    if has_any_window() and is_laid_out() then
+      vim.api.nvim_win_call(existing_windows()[1], apply_proportions)
+      give_claude_terminal_a_fresh_size_soon()
+    end
+  end
+
   --- Makes the explorer column `explorer_column` at `explorer_width` (cells, or a
   --- share of the screen, `arrangement.explorer_width`) in the layout's tab
   --- page whether or not it is shown, as handing the
@@ -4213,11 +4500,6 @@ local function make_layout(input_name, group_name)
       end
     end)
   end
-
-  --- What `M.start_file_focus()` tells the user, as a warning, when none of
-  --- the layout's windows is open.
-  local NO_LAYOUT_TO_FOCUS =
-    'aineo: no file focus — aineo’s layout is not open in this tab page; open it first'
 
   --- Whether the cursor is in a window of the panes column: the Report's,
   --- Input's or one of the run pane's.
