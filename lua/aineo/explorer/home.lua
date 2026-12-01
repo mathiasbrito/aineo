@@ -3,6 +3,7 @@
 
 local claude_work = require('aineo.explorer.claude_work')
 local decorate = require('aineo.explorer.decorate')
+local editor_events = require('aineo.explorer.editor_events')
 local folders = require('aineo.explorer.folders')
 local footer_windows = require('aineo.explorer.footer_windows')
 local icons = require('aineo.explorer.icons')
@@ -1204,7 +1205,7 @@ function M.new(settings)
   --- Has the explorer of `buffer` follow the editor while a window shows it:
   --- it is laid out again for the width of its window as that changes, and
   --- drawn again as a buffer is modified or written and as diagnostics
-  --- change. It stops once `buffer` is wiped.
+  --- change (`aineo.explorer.editor_events`). It stops once `buffer` is wiped.
   ---
   ---@param buffer integer
   local function watch_editor(buffer)
@@ -1218,15 +1219,22 @@ function M.new(settings)
         end
       end,
     })
-    vim.api.nvim_create_autocmd({ 'BufModifiedSet', 'BufWritePost', 'DiagnosticChanged' }, {
-      group = group,
-      desc = 'aineo: draw the explorer again for the unsaved edits and diagnostics of the editor',
-      callback = function(event)
-        if vim.api.nvim_buf_is_valid(event.buf) and vim.bo[event.buf].buftype == '' then
-          redraw_when_shown()
-        end
-      end,
-    })
+    local function draw_again_for_file_buffer(event)
+      if vim.api.nvim_buf_is_valid(event.buf) and vim.bo[event.buf].buftype == '' then
+        redraw_when_shown()
+      end
+    end
+    local function editor_has_event(name)
+      return vim.fn.exists('##' .. name) == 1
+    end
+    for _, watched in ipairs(editor_events.watches(editor_has_event)) do
+      vim.api.nvim_create_autocmd(watched.events, {
+        group = group,
+        pattern = watched.pattern,
+        desc = 'aineo: draw the explorer again for the unsaved edits and diagnostics of the editor',
+        callback = draw_again_for_file_buffer,
+      })
+    end
     vim.api.nvim_create_autocmd('BufWipeout', {
       buffer = buffer,
       desc = 'aineo: stop following the editor for the explorer',
