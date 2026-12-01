@@ -91,6 +91,29 @@ explorer as a pane:
 +--------------------+--------------------+--------------------+
 ```
 
+On a screen taller than wide the layout lies in bands, each the whole width:
+the panes column and the explorer column beside it at the top, the file band
+between while a file or a diff is open, and Claude Code at the bottom. With no
+file open the two bands take half the rows each; with one, about a quarter,
+a third and the rest. `layout.orientation` is `'auto'` by default, turning the
+layout as the screen turns, or `'horizontal'` or `'vertical'`;
+`:Aineo layout vertical`, `horizontal` and `auto` switch every tab live. Swap
+puts Claude Code at the top and mirror flips the whole stack, the explorer to
+the other side of its band:
+
+```
++---------------------------+----------+
+| Agent Report              | Explorer |
++---------------------------+  (tree)  |
+| Input                     |          |
++---------------------------+----------+
+| lua/auth.lua, a file or a diff       |
++--------------------------------------+
+| Claude Code (terminal)               |
+|                                      |
++--------------------------------------+
+```
+
 The panes column shows one pane at a time, each behind a key; the run
 pane stacks one window per process, each with a winbar naming the command
 and its state:

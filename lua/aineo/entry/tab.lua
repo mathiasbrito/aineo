@@ -10,6 +10,7 @@ local explorer = require('aineo.entry.explorer')
 local explorer_choice = require('aineo.entry.explorer_choice')
 local folder_tabs = require('aineo.entry.folder_tabs')
 local input_carry = require('aineo.entry.input_carry')
+local layout_orientation = require('aineo.entry.layout_orientation')
 local layout_side = require('aineo.entry.layout_side')
 local links = require('aineo.entry.links')
 local panel_numbers = require('aineo.entry.panel_numbers')
@@ -1106,7 +1107,9 @@ local function make_tab(homes, key, callbacks)
   --- width, and whether the file column lies beside it; the walkthrough
   --- pane's once the tab was sent a plan (`aineo.entry.walkthrough_plan`'s
   --- `buffer_of()`), none before; with the Report's
-  --- share from `config`, and the status line
+  --- share from `config`, Claude's side and the layout's orientation for the
+  --- editor's life (`aineo.entry.layout_side`,
+  --- `aineo.entry.layout_orientation`), and the status line
   --- of Claude's window, which draws the session's name and folder
   --- (`aineo.claude`'s `session_statusline()`), and whether Claude Code is
   --- ready for input (`session_status()`).
@@ -1121,6 +1124,7 @@ local function make_tab(homes, key, callbacks)
       report = homes.report.report_buffer(),
       report_height = config.layout.report_height,
       claude_side = layout_side.current(config),
+      orientation = layout_orientation.current(config),
       changes = changes_pane(),
       shell = homes.shell.shell_buffer(),
       run = run_stack(),

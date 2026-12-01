@@ -307,16 +307,16 @@ T[':Aineo layout']['tells the user the words it takes when given another or none
 
   eq(entry.messages(child), {
     {
-      message = 'aineo: :Aineo layout takes one of swap, left, right, mirror',
+      message = 'aineo: :Aineo layout takes one of swap, left, right, mirror, vertical, horizontal, auto',
       level = vim.log.levels.ERROR,
     },
   })
 end
 
-T[':Aineo layout']['completes swap, left, right and mirror'] = function()
+T[':Aineo layout']['completes swap, left, right, mirror, vertical, horizontal and auto'] = function()
   eq(
     child.lua_get([[vim.fn.getcompletion('Aineo layout ', 'cmdline')]]),
-    { 'swap', 'left', 'right', 'mirror' }
+    { 'swap', 'left', 'right', 'mirror', 'vertical', 'horizontal', 'auto' }
   )
 end
 

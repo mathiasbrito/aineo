@@ -98,7 +98,8 @@ end
 --- the numbers 1 to 9 have a `<Plug>` mapping, and `:Aineo tab` takes any
 --- number (`aineo.entry`'s `jump_to_tab()`); `diff` takes `close`, and `zoom`
 --- takes `full` (`ACTS_WITHOUT_A_WORD`), `layout` takes the side to put
---- Claude Code on, or `swap`, `explorer` takes `column`, `explain` takes
+--- Claude Code on, `swap` or `mirror`, or how the layout lies, `explorer` takes
+--- `column`, `explain` takes
 --- `EXPLAIN_WORDS`,
 --- and `write` takes `deep`, which lets Claude Code read the project.
 local SUBCOMMAND_WORDS = {
@@ -108,7 +109,7 @@ local SUBCOMMAND_WORDS = {
   tab = { 'new', 'close', '1', '2', '3', '4', '5', '6', '7', '8', '9' },
   diff = { 'close' },
   zoom = { 'full' },
-  layout = { 'swap', 'left', 'right', 'mirror' },
+  layout = { 'swap', 'left', 'right', 'mirror', 'vertical', 'horizontal', 'auto' },
   explain = EXPLAIN_WORDS,
   write = { 'deep' },
 }
@@ -1002,5 +1003,5 @@ end, {
   range = true,
   bar = true,
   complete = complete_subcommand,
-  desc = 'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, layout swap|left|right, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet',
+  desc = 'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, layout swap|left|right|mirror|vertical|horizontal|auto, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet',
 })

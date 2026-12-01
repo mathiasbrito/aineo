@@ -195,10 +195,10 @@ end
 
 T[':Aineo layout'] = MiniTest.new_set()
 
-T[':Aineo layout']['completes swap, left, right and mirror'] = function()
+T[':Aineo layout']['completes swap, left, right, mirror, vertical, horizontal and auto'] = function()
   eq(
     child.lua_get([[vim.fn.getcompletion('Aineo layout ', 'cmdline')]]),
-    { 'swap', 'left', 'right', 'mirror' }
+    { 'swap', 'left', 'right', 'mirror', 'vertical', 'horizontal', 'auto' }
   )
 end
 

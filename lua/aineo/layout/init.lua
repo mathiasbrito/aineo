@@ -892,10 +892,13 @@ local function make_layout(input_name, group_name)
   --- Claude's column the width it had as the focus began
   --- (`state.file_focus.claude_width`), and the file column the cells that
   --- remain, less the separator. Changes nothing without a file column or
-  --- Claude's window.
+  --- Claude's window, nor while the layout lies vertically, where every band
+  --- is as wide as the screen: there the file band below the panes column
+  --- takes its rows as its windows close, and Claude's band, whose height is
+  --- kept, keeps its own.
   local function size_focused_columns()
     local claude_width = state.file_focus.claude_width
-    if not (claude_width and has_window('claude') and has_file_column()) then
+    if not (claude_width and has_window('claude') and has_file_column()) or is_vertical() then
       return
     end
     for _ = 1, 2 do
@@ -1390,13 +1393,17 @@ local function make_layout(input_name, group_name)
   --- layout's windows and it. Lying vertically, puts the bands back in place
   --- (`place_bands()`) when the explorer column no longer stands beside the
   --- panes column alone, as when a window of the panes column opens again at
-  --- the top of the screen.
+  --- the top of the screen; with the panes column closed, as the file focus
+  --- closes it, the explorer column is left where it is, a band of its own.
   local function keep_explorer_outermost()
     if not has_explorer_column() or not state.explorer_column then
       return
     end
     if is_vertical() then
-      if not bands.has_explorer_beside(layout_tab(), state.explorer_window, column_windows()) then
+      local panes = column_windows()
+      if
+        #panes > 0 and not bands.has_explorer_beside(layout_tab(), state.explorer_window, panes)
+      then
         place_bands()
       end
       return

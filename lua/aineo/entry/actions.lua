@@ -4,6 +4,7 @@
 local cheatsheets = require('aineo.entry.cheatsheet')
 local explorer_column = require('aineo.entry.explorer_column')
 local finding = require('aineo.entry.finding')
+local layout_orientation = require('aineo.entry.layout_orientation')
 local layout_side = require('aineo.entry.layout_side')
 local offices = require('aineo.entry.office')
 local opening = require('aineo.entry.opening')
@@ -363,6 +364,39 @@ ACTIONS['layout mirror'] = function()
       tab.homes.layout.set_column_sides(claude_side, explorer_side)
     end
   end
+end
+
+--- Lays every aineo tab out as `orientation` says, and records it for the
+--- editor's life, for the tabs opened later and the layouts restored
+--- (`aineo.entry.layout_orientation`).
+---
+---@param orientation aineo.layout.OrientationSetting
+local function lay_out(orientation)
+  layout_orientation.choose(orientation)
+  for _, tab in ipairs(registry.tab_list) do
+    if tab.is_bound() then
+      tab.homes.layout.set_orientation(orientation)
+    end
+  end
+end
+
+--- What `:Aineo layout vertical` does: lays the layout out in bands stacked
+--- from top to bottom, in every aineo tab, for the editor's life.
+ACTIONS['layout vertical'] = function()
+  lay_out('vertical')
+end
+
+--- What `:Aineo layout horizontal` does: lays the layout out in columns side
+--- by side, in every aineo tab, for the editor's life.
+ACTIONS['layout horizontal'] = function()
+  lay_out('horizontal')
+end
+
+--- What `:Aineo layout auto` does: lays the layout out in bands while the
+--- screen is taller than wide and in columns otherwise, in every aineo tab,
+--- for the editor's life.
+ACTIONS['layout auto'] = function()
+  lay_out('auto')
 end
 
 --- Whether the panels of the aineo tab the user sees show their gutter: that
