@@ -1,5 +1,6 @@
 --- Reads a tab's window tree, as `winlayout()` gives it, for the layout: which
---- windows lie in the columns between two others.
+--- windows lie in the columns between two others, and which nodes the
+--- layout's bands stack from top to bottom when it lies vertically.
 
 local M = {}
 
@@ -30,6 +31,29 @@ local function holds_all(node, windows)
   end)
 end
 
+--- The deepest node of `kind` in `tree` that holds every window of
+--- `windows`, or `nil` when none does.
+---
+---@param tree table
+---@param windows integer[]
+---@param kind 'row'|'col'
+---@return table|nil node a `{ kind, nodes }` node of `tree`
+local function deepest_holding(tree, windows, kind)
+  local found = nil
+  local node = holds_all(tree, windows) and tree or nil
+  while node do
+    if node[1] == kind then
+      found = node
+    end
+    node = node[1] ~= 'leaf'
+        and vim.iter(node[2]):find(function(child)
+          return holds_all(child, windows)
+        end)
+      or nil
+  end
+  return found
+end
+
 --- The deepest row of `tree` that holds every window of `windows`, or `nil`
 --- when no row does. A window across the whole screen, such as one opened
 --- with `:botright split`, puts that row below a column, not at the top of
@@ -39,19 +63,7 @@ end
 ---@param windows integer[]
 ---@return table|nil row a `{ 'row', nodes }` node of `tree`
 local function deepest_row_holding(tree, windows)
-  local row = nil
-  local node = holds_all(tree, windows) and tree or nil
-  while node do
-    if node[1] == 'row' then
-      row = node
-    end
-    node = node[1] ~= 'leaf'
-        and vim.iter(node[2]):find(function(child)
-          return holds_all(child, windows)
-        end)
-      or nil
-  end
-  return row
+  return deepest_holding(tree, windows, 'row')
 end
 
 --- The position among `columns` of the column holding `window`, or `nil`.
@@ -128,6 +140,70 @@ function M.windows_between(tree, bounds)
     vim.list_extend(windows, windows_of(columns[position]))
   end
   return windows
+end
+
+--- The windows of the row of `tree` whose child is the window `window` on
+--- its own, left to right and top to bottom; none when no row has it as a
+--- child.
+---
+---@param tree table
+---@param window integer
+---@return integer[] windows
+function M.windows_of_row_around(tree, window)
+  if tree[1] == 'leaf' then
+    return {}
+  end
+  local children = tree[2]
+  local has_window = vim.iter(children):any(function(child)
+    return child[1] == 'leaf' and child[2] == window
+  end)
+  if has_window then
+    return tree[1] == 'row' and windows_of(tree) or {}
+  end
+  for _, child in ipairs(children) do
+    local found = M.windows_of_row_around(child, window)
+    if #found > 0 then
+      return found
+    end
+  end
+  return {}
+end
+
+---@class aineo.layout.StackedNode
+---@field windows integer[] the node's windows, left to right and top to bottom
+---@field window? integer the window whose height is the node's: the node itself when it is one window, else a window that lies in the row alone, as its own child; none when every child of the row is split
+
+--- The window of `node` whose height is the node's: the node's own when it
+--- is a leaf, else the first child of the row that is a leaf; `nil` when
+--- there is none.
+---
+---@param node table
+---@return integer|nil window
+local function height_window_of(node)
+  if node[1] == 'leaf' then
+    return node[2]
+  end
+  local leaf = vim.iter(node[2]):find(function(child)
+    return child[1] == 'leaf'
+  end)
+  return leaf and leaf[2] or nil
+end
+
+--- The nodes, top to bottom, of the deepest column of `tree` that holds
+--- every window of `held`: each with its windows and the window whose
+--- height is the node's. None when no column holds them all.
+---
+---@param tree table `winlayout()`'s tree of the tab holding `held`
+---@param held integer[] the windows the column must hold, one at least
+---@return aineo.layout.StackedNode[] nodes
+function M.stacked_nodes(tree, held)
+  local column = deepest_holding(tree, held, 'col')
+  if not column then
+    return {}
+  end
+  return vim.tbl_map(function(node)
+    return { windows = windows_of(node), window = height_window_of(node) }
+  end, column[2])
 end
 
 return M

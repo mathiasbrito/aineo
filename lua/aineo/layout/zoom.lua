@@ -11,20 +11,36 @@ local M = {}
 ---@field windows integer[] the column's windows, top to bottom
 ---@field heights integer[] the height each of `windows` had before the zoom, by position
 
---- Gives `zoomed` the rows the other windows of `windows` can spare: each
---- keeps `'winminheight'` lines (one by default, none at 0), a window's winbar
---- besides, and gives the rest. Asking for exactly those rows, and no more,
---- keeps Neovim from taking rows from a window outside the column, such as one
---- across the whole width below it.
+--- The rows `window` can spare: all but `'winminheight'` lines (one by
+--- default, none at 0), a window's winbar besides.
+---
+---@param window integer
+---@return integer rows
+local function spare_rows(window)
+  return math.max(0, vim.fn.winheight(window) - vim.o.winminheight)
+end
+
+--- Gives `zoomed` the rows the other windows of `windows` can spare
+--- (`spare_rows()`): the windows above it give theirs first, from the top
+--- down, each to the window below it, and `zoomed` then takes exactly the
+--- rows of those below it, which Neovim takes from the windows below it
+--- first. Rows thus only move inside the column, never to or from a window
+--- outside it, such as one across the whole width below it, or one that
+--- shares the column's frame of the tab page with it.
 ---
 ---@param zoomed integer
----@param windows integer[] the column's windows, `zoomed` among them
+---@param windows integer[] the column's windows, top to bottom, `zoomed` among them
 local function take_rows(zoomed, windows)
+  local position = vim.iter(ipairs(windows)):find(function(_, window)
+    return window == zoomed
+  end)
+  for index = 1, position - 1 do
+    local window = windows[index]
+    vim.api.nvim_win_set_height(window, vim.api.nvim_win_get_height(window) - spare_rows(window))
+  end
   local rows = vim.api.nvim_win_get_height(zoomed)
-  for _, window in ipairs(windows) do
-    if window ~= zoomed then
-      rows = rows + math.max(0, vim.fn.winheight(window) - vim.o.winminheight)
-    end
+  for index = position + 1, #windows do
+    rows = rows + spare_rows(windows[index])
   end
   vim.api.nvim_win_set_height(zoomed, rows)
 end
