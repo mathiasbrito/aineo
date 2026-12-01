@@ -160,6 +160,21 @@ T['set_explorer_column() vertically']['gives the panes column the whole width as
   eq(layout.window_showing(child, buffers.explorer), vim.NIL)
 end
 
+T['open() vertically']['opens a closed panes column again beside the explorer column'] = function()
+  local buffers, arrangement = vertical_arrangement({ explorer_column = 'right' })
+  layout.open(child, arrangement)
+  buffers.input = layout.input_buffer(child)
+  layout.close_windows(child, buffers, { 'report', 'input' })
+
+  layout.open(child, arrangement)
+
+  local boxes = layout.boxes(child, buffers)
+  local explorer = box_of(buffers.explorer)
+  eq({ boxes.report.row, boxes.report.width }, { explorer.row, COLUMNS - WIDTH - 1 })
+  eq(boxes.input.row + boxes.input.height, explorer.row + explorer.height)
+  eq(boxes.claude.row, explorer.height + 1)
+end
+
 --- The window the child's cursor is in.
 ---
 ---@return integer window
@@ -498,6 +513,62 @@ T['resizing vertically']['keeps the bands’ shares of the rows'] = function()
   layout.expect_near(box_of(buffers.explorer).height + 1, rows * 0.25)
   layout.expect_near(box_of(file).height + 1, rows * 0.35)
   layout.expect_near(box_of(buffers.claude).height + 1, rows * 0.4)
+end
+
+T['the file focus vertically'] = MiniTest.new_set()
+
+T['the file focus vertically']['gives the panes column’s rows to the file band, Claude Code keeping its own'] = function()
+  local buffers = open_vertically()
+  local file = show_file('focused.txt')
+  local claude = box_of(buffers.claude)
+
+  child.lua([[require('aineo.layout').start_file_focus()]])
+
+  local band = box_of(file)
+  eq({ band.row, band.width }, { 0, COLUMNS })
+  eq(box_of(buffers.claude), claude)
+  eq(layout.window_showing(child, buffers.report), vim.NIL)
+end
+
+T['the file focus vertically']['leaves the explorer column above the file band, Claude Code keeping its rows'] = function()
+  local buffers = open_vertically({ explorer_column = 'right' })
+  local file = show_file('focused-beside.txt')
+  local claude = box_of(buffers.claude)
+
+  child.lua([[require('aineo.layout').start_file_focus()]])
+
+  local explorer, band = box_of(buffers.explorer), box_of(file)
+  eq({ explorer.row, band.row, band.width }, { 0, explorer.height + 1, COLUMNS })
+  eq(box_of(buffers.claude), claude)
+end
+
+T['the file focus vertically']['gives the panes column back as it ends'] = function()
+  local buffers, arrangement = vertical_arrangement()
+  layout.open(child, arrangement)
+  buffers.input = layout.input_buffer(child)
+  show_file('unfocused.txt')
+  local before = layout.boxes(child, buffers)
+
+  child.lua([[require('aineo.layout').start_file_focus()]])
+  child.lua([[require('aineo.layout').end_file_focus(...)]], { arrangement })
+
+  eq(layout.boxes(child, buffers), before)
+end
+
+T['the run pane vertically'] = MiniTest.new_set()
+
+T['the run pane vertically']['stacks its terminals in the panes band, beside the explorer column'] = function()
+  local buffers, arrangement = vertical_arrangement({ explorer_column = 'right' })
+  arrangement.run = { buffers = { layout.terminal(child), layout.terminal(child) }, winbar = 'run' }
+  layout.open(child, arrangement)
+
+  child.lua([[require('aineo.layout').show_pane('run', ...)]], { arrangement })
+
+  local first, second = box_of(arrangement.run.buffers[1]), box_of(arrangement.run.buffers[2])
+  local explorer = box_of(buffers.explorer)
+  eq({ first.row, first.width, second.width }, { 0, COLUMNS - WIDTH - 1, COLUMNS - WIDTH - 1 })
+  eq(second.row + second.height, explorer.row + explorer.height)
+  eq(box_of(buffers.claude).row, explorer.height + 1)
 end
 
 T['the file band'] = MiniTest.new_set()
