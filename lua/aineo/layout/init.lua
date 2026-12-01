@@ -892,13 +892,13 @@ local function make_layout(input_name, group_name)
   --- Claude's column the width it had as the focus began
   --- (`state.file_focus.claude_width`), and the file column the cells that
   --- remain, less the separator. Changes nothing without a file column or
-  --- Claude's window, nor while the layout lies vertically, where every band
-  --- is as wide as the screen: there the file band below the panes column
-  --- takes its rows as its windows close, and Claude's band, whose height is
-  --- kept, keeps its own.
+  --- Claude's window. Lying vertically, where every band is as wide as the
+  --- screen, the widths change nothing either: the file band below the panes
+  --- column takes its rows as its windows close, and Claude's band, whose
+  --- height is kept, keeps its own.
   local function size_focused_columns()
     local claude_width = state.file_focus.claude_width
-    if not (claude_width and has_window('claude') and has_file_column()) or is_vertical() then
+    if not (claude_width and has_window('claude') and has_file_column()) then
       return
     end
     for _ = 1, 2 do
@@ -2161,13 +2161,16 @@ local function make_layout(input_name, group_name)
 
   --- Opens the explorer column: a window showing the explorer's buffer, as
   --- tall as the screen, at the outer edge on the side the column is on, its
-  --- width fixed; lying vertically, beside the panes column in the panes
-  --- band, as tall as the band (`place_bands()`). The cursor stays where it
-  --- is.
+  --- width fixed; lying vertically, it then moves beside the panes column in
+  --- the panes band, as tall as the band (`place_bands()`). The cursor stays
+  --- where it is.
   local function open_explorer_column()
-    local edge = is_vertical() and right_column_edge() or state.explorer_column
     state.explorer_window = keeping_across_the_screen(function()
-      return vim.api.nvim_open_win(state.buffers.explorer, false, { split = edge, win = -1 })
+      return vim.api.nvim_open_win(
+        state.buffers.explorer,
+        false,
+        { split = state.explorer_column, win = -1 }
+      )
     end)
     vim.wo[state.explorer_window].winfixwidth = true
     if is_vertical() then
