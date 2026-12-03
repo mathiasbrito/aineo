@@ -208,8 +208,8 @@ T['terminal_output']['with several terminals shared names them and reads none'] 
   })
 end
 
-T['terminal_output']['reads the shared terminal its name picks'] = function()
-  start_terminal(1)
+T['terminal_output']['reads the shared terminal its name picks, of several shared'] = function()
+  share(start_terminal(1))
   local run_shell = start_run_shell(1)
   share(run_shell)
   entry_shell.type_into(child, run_shell, 'in the run pane')

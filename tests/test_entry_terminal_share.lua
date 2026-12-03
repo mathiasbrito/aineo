@@ -128,6 +128,23 @@ T['S in the terminal pane']['leaves the badge on the shell when the terminal pan
   eq(winbars_of(buffer), { 'shared with Claude' })
 end
 
+T['S in the terminal pane']['leaves the badge on the shell alone, not on a buffer shown after it in its window'] = function()
+  open_layout('terminal-share-next-buffer')
+  local buffer = show_terminal_in_normal_mode()
+  child.type_keys('S')
+  local window = child.lua_get([[vim.api.nvim_get_current_win()]])
+
+  child.lua([[vim.api.nvim_win_set_buf(..., vim.api.nvim_create_buf(true, true))]], { window })
+
+  eq(
+    child.lua_get(
+      [[{ vim.wo[...].winbar, vim.fn.win_findbuf(select(2, ...)) }]],
+      { window, buffer }
+    ),
+    { '', {} }
+  )
+end
+
 T['S in the terminal pane']['leaves the badge on the shell in any window that shows it later'] = function()
   open_layout('terminal-share-other-window')
   local buffer = show_terminal_in_normal_mode()
