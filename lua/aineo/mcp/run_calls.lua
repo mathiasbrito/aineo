@@ -1,5 +1,5 @@
---- The relay's offer of a call of a run tool to the editor that started its
---- Claude Code, and the words that answer Claude.
+--- The relay's offer of a call of a run tool, or of a read tool, to the
+--- editor that started its Claude Code, and the words that answer Claude.
 
 local editor = require('aineo.mcp.editor')
 

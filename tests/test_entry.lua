@@ -15,12 +15,13 @@ local CLAUDE_WINDOW_BUFFER = 'vim.api.nvim_win_get_buf(vim.fn.win_getid(1))'
 local REPORT_SERVERS = "require('aineo.mcp').mcp_servers(vim.v.servername, vim.v.progpath)"
 
 --- The instructions for the report tool, then, after a blank line each, the
---- paragraphs for the announcement tool and for the run tools, the
---- sentence for the test layout tool naming its presets, and the paragraph
---- for the walkthrough tool, read in the child.
+--- paragraphs for the announcement tool, for the run tools and for the read
+--- tools, the sentence for the test layout tool naming its presets, and the
+--- paragraph for the walkthrough tool, read in the child.
 local REPORT_INSTRUCTIONS = "require('aineo.report').report_instructions(require('aineo.mcp').report_tool_name())"
   .. " .. '\\n\\n' .. require('aineo.mcp').announce_instructions()"
   .. " .. '\\n\\n' .. require('aineo.mcp').run_instructions()"
+  .. " .. '\\n\\n' .. require('aineo.mcp').read_instructions()"
   .. " .. '\\n\\n' .. require('aineo.mcp').test_layout_instructions(require('aineo.test_layout').preset_ids())"
   .. " .. '\\n\\n' .. require('aineo.mcp').walkthrough_instructions()"
 
@@ -185,6 +186,26 @@ T[':Aineo open']["hands Claude this editor's report server"] = function()
     claude_session.decoded_words_after(claude_session.arguments(fake), '--mcp-config'),
     { { mcpServers = servers } }
   )
+end
+
+T[':Aineo open']['tells the report server, the allowed tools and the instructions that reading buffers is off when mcp.read_buffers is false'] = function()
+  local fake = claude_session.fake('entry-open-no-buffers', 'ready')
+  entry.use_fake(child, fake, { mcp = { read_buffers = false } })
+
+  child.cmd('Aineo open')
+
+  local arguments = claude_session.arguments(fake)
+  local servers = claude_session.decoded_words_after(arguments, '--mcp-config')[1].mcpServers
+  eq(servers.aineo.env.AINEO_READ_BUFFERS, '0')
+  eq(
+    claude_session.words_after(arguments, '--allowedTools'),
+    child.lua_get("require('aineo.mcp').allowed_mcp_tools({ read_buffers = false })")
+  )
+  local instructions = claude_session.words_after(arguments, '--append-system-prompt')[1]
+  local read_paragraph =
+    child.lua_get("require('aineo.mcp').read_instructions({ read_buffers = false })")
+  eq(instructions:find(read_paragraph, 1, true) ~= nil, true)
+  eq(instructions:find('mcp__aineo__buffer_read', 1, true), nil)
 end
 
 T[':Aineo open']['lets Claude call the report tool without asking'] = function()
