@@ -140,7 +140,7 @@ end
 
 T['tools/list'] = MiniTest.new_set()
 
-T['tools/list']['lists the three run tools after report and announce_work, then test_layout, walkthrough_plan and walkthrough_step'] = function()
+T['tools/list']['lists the three run tools after report and announce_work, then the read tools, test_layout, walkthrough_plan and walkthrough_step'] = function()
   local relay = mcp_relay.start_relay()
 
   relay:send(mcp_messages.recorded('tools/list'))
@@ -155,6 +155,9 @@ T['tools/list']['lists the three run tools after report and announce_work, then 
       'run',
       'run_output',
       'run_stop',
+      'terminal_output',
+      'buffers',
+      'buffer_read',
       'test_layout',
       'walkthrough_plan',
       'walkthrough_step',

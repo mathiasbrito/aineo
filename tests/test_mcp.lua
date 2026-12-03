@@ -61,7 +61,7 @@ end
 
 T['allowed_mcp_tools()'] = MiniTest.new_set()
 
-T['allowed_mcp_tools()']['pre-allows the report tool, the announcement tool, the reading of output, the test layout and the walkthrough plan and step, and nothing else'] = function()
+T['allowed_mcp_tools()']['pre-allows the report tool, the announcement tool, the reading of output, the test layout, the walkthrough plan and step and the read tools, and nothing else'] = function()
   local tools = mcp.allowed_mcp_tools()
 
   eq(tools, {
@@ -71,6 +71,18 @@ T['allowed_mcp_tools()']['pre-allows the report tool, the announcement tool, the
     'mcp__aineo__test_layout',
     'mcp__aineo__walkthrough_plan',
     'mcp__aineo__walkthrough_step',
+    'mcp__aineo__terminal_output',
+    'mcp__aineo__buffers',
+    'mcp__aineo__buffer_read',
+  })
+end
+
+T['allowed_mcp_tools()']['leaves the buffer tools out when reading buffers is turned off'] = function()
+  local tools = mcp.allowed_mcp_tools({ read_buffers = false })
+
+  eq(vim.list_slice(tools, #tools - 1), {
+    'mcp__aineo__walkthrough_step',
+    'mcp__aineo__terminal_output',
   })
 end
 
@@ -240,8 +252,34 @@ T['run_instructions()']['tell the agent to run and stop only on the user’s exp
       .. ' the `total` of the answer before, to read only what is new; `ignore_case` is true by default.'
       .. ' Each line is a terminal row, and a resize renumbers the rows:'
       .. ' if `total` is smaller than your last `after_line`, read again without it.'
-      .. ' The interactive shell of the run pane is not read.'
+      .. ' `mcp__aineo__run_output` does not read the interactive shells of the run pane:'
+      .. ' `mcp__aineo__terminal_output` reads them once the user shared them.'
   )
+end
+
+T['read_instructions()'] = MiniTest.new_set()
+
+T['read_instructions()']['tell the agent to read a terminal only once the user shared it, to ask rather than guess, and to read small'] = function()
+  local paragraph = mcp.read_instructions()
+
+  eq(
+    paragraph,
+    'aineo lets you read what the user shows you in Neovim, with tools that need no approval.'
+      .. ' Read a terminal with `mcp__aineo__terminal_output` only once the user has shared it with you:'
+      .. ' the user shares one in the terminal, in Normal mode, with `S`, or with `:Aineo terminal share`.'
+      .. ' When no terminal is shared, ask the user to share the one to read; never guess.'
+      .. ' Read it as `mcp__aineo__run_output` reads a process: filter with `pattern` and a small `last`,'
+      .. ' then pass `after_line`, the `total` of the answer before, to read only what is new.'
+      .. ' `mcp__aineo__buffers` lists the buffers open in the editor, and `mcp__aineo__buffer_read`'
+      .. ' reads one as it is now, unsaved edits included; keep each read small, with a range or a `pattern`.'
+  )
+end
+
+T['read_instructions()']['say nothing of the buffer tools when reading buffers is turned off'] = function()
+  local paragraph = mcp.read_instructions({ read_buffers = false })
+
+  eq(paragraph:find('buffer', 1, true), nil)
+  eq(paragraph:find('`mcp__aineo__terminal_output`', 1, true) ~= nil, true)
 end
 
 return T
