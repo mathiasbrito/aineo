@@ -13,6 +13,7 @@ local quitting = require('aineo.entry.quitting')
 local registry = require('aineo.entry.registry')
 local reopening = require('aineo.entry.reopening')
 local settings = require('aineo.entry.settings')
+local shared_terminals = require('aineo.entry.shared_terminals')
 local one_tab = require('aineo.entry.tab')
 
 local M = {}
@@ -432,6 +433,26 @@ end
 --- What `:Aineo explorer column` does: turns the explorer column on or off in
 --- every aineo tab, as `\E` does (`aineo.entry.explorer_column`'s `toggle()`).
 ACTIONS['explorer column'] = explorer_column.toggle
+
+--- What `:Aineo terminal share` does: shares the current buffer with Claude
+--- when it is a shell terminal of an aineo tab, the terminal pane's or an
+--- interactive shell of the run pane (`aineo.entry.shared_terminals`).
+ACTIONS['terminal share'] = function()
+  shared_terminals.share_current(registry.tab_list)
+end
+
+--- What `:Aineo terminal unshare` does: stops sharing the current buffer
+--- with Claude when it is a shell terminal of an aineo tab.
+ACTIONS['terminal unshare'] = function()
+  shared_terminals.unshare_current(registry.tab_list)
+end
+
+--- What `S` does in a shell terminal of an aineo tab, through
+--- `<Plug>(aineo-terminal-share-toggle)`: shares the current buffer with
+--- Claude, or stops sharing it when it is shared.
+function M.toggle_terminal_sharing()
+  shared_terminals.toggle_current(registry.tab_list)
+end
 
 ACTIONS['tab new'] = function()
   reopening.reopen_folder_tabs()

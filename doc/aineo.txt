@@ -433,7 +433,8 @@ to the Report when it was in the shell's window. A window of the layout you
 had closed stays closed then, Input's included when you closed it before
 `\pt`. When 'shell' names a program that is not
 executable, `\pt` tells you so, once, and changes no pane. Closing a tab stops
-its shell (|aineo-tabs|).
+its shell (|aineo-tabs|). `S` in Normal mode in the shell shares it with
+Claude Code's agent, and `S` again stops (|aineo-terminal-share|).
 
 The Report and Input are kept while hidden, with Input's text and its draft.
 A buffer shown again comes back as it was scrolled. When a report arrived
@@ -473,7 +474,8 @@ What `\x` does depends on where the cursor is:
 instead, asking nothing; the cursor goes into it in Terminal mode, and its
 winbar says `shell`. A shell that exits with status 0 is wiped by Neovim and
 leaves the stack; one that exits otherwise stays with its status, like any
-other process.
+other process. `S` in Normal mode in the shell shares it with Claude Code's
+agent, and `S` again stops (|aineo-terminal-share|).
 
 A command runs through your 'shell' (the words of 'shellcmdflag' and the
 command after it), in the folder aineo started in, whatever `:cd` or `:tcd`
@@ -1009,14 +1011,76 @@ renumbered, and the agent is told to read again without it. A progress bar
 that redraws itself is several rows.
 
 The tool reads every process of the tab's stack but the interactive shell of
-`\X`, whose screen may hold what you typed and which it refuses. A command you
-started with `\x` or the agent started with `run` is read even when it is an
-interactive program (`sh -i`, `python`, `psql`): what its screen shows, and
-what you type into it, can be read without asking. A name that two processes
-have, as two `\x` runs of one command do, is refused rather than guessed.
+`\X`, whose screen may hold what you typed and which it refuses; once you
+share that shell, `terminal_output` reads it (|aineo-terminal-share|). A
+command you started with `\x` or the agent started with `run` is read even
+when it is an interactive program (`sh -i`, `python`, `psql`): what its screen
+shows, and what you type into it, can be read without asking. A name that two
+processes have, as two `\x` runs of one command do, is refused rather than
+guessed.
 
 `run_stop` {name} stops the process as `:bdelete!` does, with its children,
 and takes it out of the stack (|aineo-run|, |aineo-limits|).
+
+                                                        *aineo-terminal-share*
+Claude Code's agent can read a terminal you share with it, and the buffers you
+have open, through three more tools of aineo's server, `terminal_output`,
+`buffers` and `buffer_read`. Each only reads: it never types into a terminal
+and never runs anything, and each is allowed without asking. MCP cannot make
+the agent watch a terminal as you work: it reads when it calls the tool, as
+you ask it to, and follows what is new by the line numbers of the answer
+before.
+
+No terminal is read until you share it. In the shell of the terminal pane
+(`\pt`) or an interactive shell of the run pane (`\X`), press `S` in Normal
+mode (`<C-\><C-n>` first, from Terminal mode) to share it, and `S` again to
+stop; `:Aineo terminal share` and `:Aineo terminal unshare`
+(|:Aineo-terminal|) do each half for the current terminal. While a terminal is
+shared, each window that shows it says so in its winbar, `shared with Claude`,
+after the process's name and state in the run pane. The sharing lasts as long
+as the terminal's buffer: a new shell starts unshared, and nothing of it is
+kept. Claude Code's own terminal, a command of the run pane (`run_output`
+reads those) and a terminal you open with |:terminal| are never shared.
+
+`terminal_output` {terminal?, pattern?, ignore_case?, last?, after_line?}
+reads a shared terminal of the tab whose Claude Code calls it, as `run_output`
+reads a process (|aineo-run-tools|): the same Vim regexes, `last` 40 when not
+given, `after_line` the `total` of the answer before, to read only what came
+after it, and lines that are terminal rows, which a resize renumbers.
+`terminal` names one of the tab's shells: `terminal` for the terminal pane's,
+`shell`, `shell-2` and so on for the run pane's, the oldest first. Without it,
+the tab's only shared terminal is read. With none shared, or several, the
+answer names the terminals and reads nothing, and the agent is told to ask you
+to share the one to read rather than guess. A terminal you have not shared is
+answered "not shared", with nothing of it, and another tab's terminals are
+never read.
+
+`buffers` lists the buffers open in this Neovim: the listed ones, and a help
+or quickfix (or location list) buffer a window shows. Each line gives its
+number, its kind (`file`, `terminal`, `scratch`, `help` or `quickfix`), its
+name or path, and whether it has unsaved edits. aineo's own buffers
+(`aineo://…`) are left out; a terminal of the tab you shared is listed, with
+the name `terminal_output` reads it by, and a terminal of yours as not shared.
+
+`buffer_read` {number?, name?, from?, to?, pattern?, ignore_case?, last?,
+after_line?} reads one of them by its number or by its name (its path,
+absolute or from the working directory), as it is now, unsaved edits included,
+under a header that gives its name, number, kind and number of lines: the
+lines `from` to `to`, both included, the whole buffer without them, or the
+lines `pattern`, `last` and `after_line` choose, as `terminal_output` chooses
+them; not both. An answer holds at most 400 lines and 32768 bytes of text, the
+first ones, and says where it was cut; a longer line is cut between
+characters. A terminal is read only once you shared it, and the answer for one
+you have not points to `terminal_output`; a buffer listed but never loaded
+(|:badd|) is not read.
+
+`buffer_read` reads outside Claude Code's own permission rules for its Read
+tool: a `.env` file or a key you have open in a buffer can be read by the
+agent, without asking, whatever those rules deny. If that is not what you
+want, set |aineo-config-mcp.read_buffers| to `false`: aineo's server then
+neither lists nor answers `buffers` and `buffer_read`, the agent is told
+nothing of them, and the editor refuses them. `terminal_output` stays, and
+reads only what you share.
 
 Tabs ~
                                                                   *aineo-tabs*
@@ -4268,6 +4332,20 @@ keeps the tab's claim, and the next start takes it up again (|aineo-tabs|).
 			word, or none, it tells you, with one error, what
 			`:Aineo explorer` takes.
 
+                                                             *:Aineo-terminal*
+:Aineo terminal share	Shares the current buffer with Claude Code's agent
+:Aineo terminal unshare	when it is the shell of the terminal pane or an
+			interactive shell of the run pane, or stops sharing it
+			(`unshare`): the read tools read a shared terminal,
+			and its window says so in its winbar
+			(|aineo-terminal-share|). In any other buffer it
+			shares nothing and tells you, with one warning, which
+			terminals can be shared. With any other word, or none,
+			it tells you, with one error, what `:Aineo terminal`
+			takes. `S` in Normal mode in such a shell does either,
+			as the terminal is shared or not
+			(|<Plug>(aineo-terminal-share-toggle)|).
+
                                                               *:Aineo-layout*
 :Aineo layout swap	Puts Claude Code's column on the side of the screen
 :Aineo layout left	it is not on (`swap`), on the left (`left`) or on
@@ -4602,6 +4680,26 @@ you turn the prefix off, or when a prefix key is yours: >lua
                                                      *<Plug>(aineo-run-shell)*
 <Plug>(aineo-run-shell)
 			Does what `:Aineo run shell` does (|:Aineo-run|).
+
+                                                *<Plug>(aineo-terminal-share)*
+<Plug>(aineo-terminal-share)
+			Does what `:Aineo terminal share` does
+			(|:Aineo-terminal|). No key is mapped to it.
+
+                                              *<Plug>(aineo-terminal-unshare)*
+<Plug>(aineo-terminal-unshare)
+			Does what `:Aineo terminal unshare` does
+			(|:Aineo-terminal|). No key is mapped to it.
+
+                                         *<Plug>(aineo-terminal-share-toggle)*
+<Plug>(aineo-terminal-share-toggle)
+			Shares the current shell terminal with Claude Code's
+			agent, or stops sharing it when it is shared
+			(|aineo-terminal-share|). `S` in Normal mode is mapped
+			to it in the shell of the terminal pane and in each
+			interactive shell of the run pane, in that buffer
+			alone; in any other buffer it shares nothing and tells
+			you so.
 
                                                        *<Plug>(aineo-claim)*
 <Plug>(aineo-claim)	Does what `:Aineo claim` without an id does
@@ -5639,6 +5737,20 @@ office.commands.reading
 			Default: `'cat'`, `'head'`, `'tail'`, `'less'`,
 			`'bat'`, `'sed -n'`
 			Commands that read.
+
+                            *aineo-config-mcp* *aineo-config-mcp.read_buffers*
+mcp.read_buffers	A boolean. Default: `true`
+			Whether Claude Code's agent may list and read the
+			buffers you have open, with `buffers` and
+			`buffer_read` (|aineo-terminal-share|), which read
+			outside Claude Code's own permission rules for its
+			Read tool. With `false` aineo's server neither lists
+			nor answers them, they are not allowed without asking,
+			the agent is told nothing of them, and the editor
+			refuses a call of them. The server is told the setting
+			as Claude Code starts; the editor refuses at once when
+			you change it. `terminal_output` reads what you share
+			either way.
 
 ==============================================================================
 7. SEND                                                           *aineo-send*
