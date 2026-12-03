@@ -140,6 +140,14 @@ function M.walkthrough_plan_tool_name()
   return ('mcp__%s__%s'):format(names.SERVER_NAME, names.WALKTHROUGH_PLAN_TOOL)
 end
 
+--- The most one answer of `buffer_read` holds, as its description tells
+--- Claude: `lines` lines, and `bytes` bytes of their text.
+---
+---@return { lines: integer, bytes: integer }
+function M.buffer_read_limits()
+  return vim.deepcopy(read_tools.BUFFER_READ_LIMITS)
+end
+
 --- The tools Claude Code may call without asking the user (its
 --- `--allowedTools`): the report tool, the announcement tool, the tool
 --- that reads the output of a process, the test layout tool, the

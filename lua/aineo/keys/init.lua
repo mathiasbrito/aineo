@@ -546,6 +546,12 @@ local ROWS = vim.list_extend(
       'issues',
       in_buffer('explain', '[v', 'explain-previous', 'jump to the previous one', 'nxo')
     ),
+    in_buffer(
+      'run',
+      'S',
+      'terminal-share-toggle',
+      'in the shell of the terminal pane or a run pane shell: share it with Claude, or stop'
+    ),
     in_buffer('changes_pane', '<CR>', nil, 'show the diff of the entry'),
     in_buffer(
       'changes_pane',

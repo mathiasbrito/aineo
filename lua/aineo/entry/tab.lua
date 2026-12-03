@@ -21,6 +21,7 @@ local projects = require('aineo.entry.projects')
 local prompt = require('aineo.entry.prompt')
 local registry = require('aineo.entry.registry')
 local run_pane = require('aineo.entry.run_pane')
+local shared_terminals = require('aineo.entry.shared_terminals')
 local walkthrough_plans = require('aineo.entry.walkthrough_plan')
 
 local M = {}
@@ -1088,7 +1089,9 @@ local function make_tab(homes, key, callbacks)
   end
 
   --- The run pane's terminals for the layout: the tab's processes, the oldest
-  --- first, with the winbar that names each one; `nil` while it runs none.
+  --- first, with the winbar that names each one and says when a shell is
+  --- shared with Claude (`aineo.entry.shared_terminals`' `BADGE_AFTER_TITLE`);
+  --- `nil` while it runs none.
   ---
   ---@return aineo.layout.RunPane|nil
   local function run_stack()
@@ -1096,7 +1099,10 @@ local function make_tab(homes, key, callbacks)
     if #buffers == 0 then
       return nil
     end
-    return { buffers = buffers, winbar = require('aineo.run').WINBAR }
+    return {
+      buffers = buffers,
+      winbar = require('aineo.run').WINBAR .. shared_terminals.BADGE_AFTER_TITLE,
+    }
   end
 
   --- The buffers aineo's layout shows: `claude_buffer`, the Claude session's
@@ -1295,6 +1301,8 @@ local function make_tab(homes, key, callbacks)
   --- that cannot open, as when Claude Code cannot start, stops the shell this
   --- call started and raises the layout's error, so that no shell runs that
   --- nothing shows. Raises `FOLDER_GONE` when the folder no longer exists.
+  --- `S` in Normal mode in the shell shares it with Claude, or stops sharing
+  --- it (`aineo.entry.shared_terminals`' `offer_sharing()`).
   --- Terminal mode is asked for as `focus_claude()` asks for it: Neovim enters
   --- it once the outermost mapping or command around it has ended, in the
   --- window current then, the shell's.
@@ -1304,7 +1312,7 @@ local function make_tab(homes, key, callbacks)
       error(FOLDER_GONE:format(folder), 0)
     end
     local ran_one = homes.shell.shell_buffer() ~= nil
-    homes.shell.start({ cwd = folder })
+    shared_terminals.offer_sharing(homes.shell.start({ cwd = folder }))
     local shown, failure = pcall(focus_pane, 'terminal')
     if not shown then
       if not ran_one then

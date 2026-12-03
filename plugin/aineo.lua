@@ -53,6 +53,7 @@ local SUBCOMMANDS = {
   'find',
   'zoom',
   'focus',
+  'terminal',
   'layout',
   'explain',
   'write',
@@ -99,7 +100,7 @@ end
 --- number (`aineo.entry`'s `jump_to_tab()`); `diff` takes `close`, and `zoom`
 --- takes `full` (`ACTS_WITHOUT_A_WORD`), `layout` takes the side to put
 --- Claude Code on, `swap` or `mirror`, or how the layout lies, `explorer` takes
---- `column`, `explain` takes
+--- `column`, `terminal` takes `share` or `unshare`, `explain` takes
 --- `EXPLAIN_WORDS`,
 --- and `write` takes `deep`, which lets Claude Code read the project.
 local SUBCOMMAND_WORDS = {
@@ -110,6 +111,7 @@ local SUBCOMMAND_WORDS = {
   diff = { 'close' },
   zoom = { 'full' },
   layout = { 'swap', 'left', 'right', 'mirror', 'vertical', 'horizontal', 'auto' },
+  terminal = { 'share', 'unshare' },
   explain = EXPLAIN_WORDS,
   write = { 'deep' },
 }
@@ -386,6 +388,16 @@ for argument, action in pairs(VISUAL_ACTIONS) do
     run(action)
   end, { desc = 'aineo: ' .. argument .. ' the selection' })
 end
+
+--- The `<Plug>` mapping of `S` in a shell terminal of aineo's: shares the
+--- current terminal with Claude, or stops sharing it (`aineo.entry`'s
+--- `toggle_terminal_sharing()`); `:Aineo terminal share` and `:Aineo
+--- terminal unshare` do each half.
+vim.keymap.set('n', '<Plug>(aineo-terminal-share-toggle)', function()
+  run(function()
+    require('aineo.entry').toggle_terminal_sharing()
+  end)
+end, { desc = 'aineo: share this terminal with Claude, or stop sharing it' })
 
 --- What explaining code asks for, by the words of its `<Plug>` mappings
 --- after `aineo-`, in Normal mode and in Visual mode: explanations or
@@ -1003,5 +1015,5 @@ end, {
   range = true,
   bar = true,
   complete = complete_subcommand,
-  desc = 'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, layout swap|left|right|mirror|vertical|horizontal|auto, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet',
+  desc = 'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, terminal share|unshare, layout swap|left|right|mirror|vertical|horizontal|auto, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet',
 })

@@ -6,6 +6,7 @@
 local errors = require('aineo.entry.errors')
 local places = require('aineo.entry.places')
 local quitting = require('aineo.entry.quitting')
+local shared_terminals = require('aineo.entry.shared_terminals')
 
 local M = {}
 
@@ -176,9 +177,15 @@ function M.make(tab)
 
   --- What `:Aineo run shell` does: starts an interactive shell in the project
   --- folder at the bottom of the stack, shows the pane, and puts the cursor in
-  --- the shell, in Terminal mode.
+  --- the shell, in Terminal mode; `S` in Normal mode in the shell shares it
+  --- with Claude, or stops sharing it (`aineo.entry.shared_terminals`'
+  --- `offer_sharing()`).
   local function run_shell()
-    start_and_show(tab.run.start_shell)
+    start_and_show(function(settings)
+      local buffer = tab.run.start_shell(settings)
+      shared_terminals.offer_sharing(buffer)
+      return buffer
+    end)
     vim.cmd.startinsert()
   end
 
