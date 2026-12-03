@@ -1,7 +1,8 @@
 --- The handlers this Neovim's entries in the list of running editors need,
 --- and those of what other processes tell this editor — a switch of a
 --- session it follows, the work an agent of a tab's Claude Code announced, a
---- call of a run tool, a step of a walkthrough — made once for every tab.
+--- call of a run tool or a read tool, a step of a walkthrough — made once for
+--- every tab.
 
 local places = require('aineo.entry.places')
 local projects = require('aineo.entry.projects')
@@ -98,13 +99,15 @@ local function take_announced_work(work, start_token)
   return taken
 end
 
---- Takes `run_call`, a call of a run tool a relay offers with the start token
---- `start_token`, for the tab whose Claude Code has that token, whichever tab
---- is current (`routing.lua`'s `tab_for_work()`), and answers at once with
---- the words for the agent and whether they are an error: with no such tab,
---- false; else what that tab's run pane does (`aineo.entry.run_tools`'s
---- `call()`), in the project folder, telling the user for that tab
---- (`aineo.entry.tellers`' `for_tab()`).
+--- Takes `run_call`, a call of a run tool, or of a read tool, a relay offers
+--- with the start token `start_token`, for the tab whose Claude Code has that
+--- token, whichever tab is current (`routing.lua`'s `tab_for_work()`), and
+--- answers at once with the words for the agent and whether they are an
+--- error: with no such tab, false; for a read tool, what it reads of that
+--- tab's shared terminals or of the editor's buffers, as `mcp.read_buffers`
+--- lets it now (`aineo.entry.read_tools`' `call()`); else what that tab's run
+--- pane does (`aineo.entry.run_tools`'s `call()`), in the project folder,
+--- telling the user for that tab (`aineo.entry.tellers`' `for_tab()`).
 ---
 ---@param run_call aineo.mcp.RunCall
 ---@param start_token string
@@ -113,6 +116,12 @@ local function take_run_call(run_call, start_token)
   local tab = type(start_token) == 'string' and routing.tab_for_work(start_token)
   if not tab then
     return false
+  end
+  local read_tools = require('aineo.entry.read_tools')
+  if read_tools.handles(run_call.tool) then
+    return read_tools.call(tab, run_call, {
+      read_buffers = require('aineo.entry.settings').resolved().mcp.read_buffers,
+    })
   end
   return require('aineo.entry.run_tools').call(tab, run_call, {
     folder = places.kept_places().working_directory,

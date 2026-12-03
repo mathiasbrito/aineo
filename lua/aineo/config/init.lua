@@ -494,6 +494,7 @@ local SETTINGS = {
     validator = is_command_classes,
     expected = 'a table of tests, committing, searching and reading, each a list of matches: a non-empty string, or { lua_pattern = <pattern> }',
   },
+  { name = 'mcp.read_buffers', default = true, validator = 'boolean' },
 }
 
 --- The keys leading to a setting, from the outermost table inwards.

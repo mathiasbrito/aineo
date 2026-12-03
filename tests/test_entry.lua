@@ -15,12 +15,13 @@ local CLAUDE_WINDOW_BUFFER = 'vim.api.nvim_win_get_buf(vim.fn.win_getid(1))'
 local REPORT_SERVERS = "require('aineo.mcp').mcp_servers(vim.v.servername, vim.v.progpath)"
 
 --- The instructions for the report tool, then, after a blank line each, the
---- paragraphs for the announcement tool and for the run tools, the
---- sentence for the test layout tool naming its presets, and the paragraph
---- for the walkthrough tool, read in the child.
+--- paragraphs for the announcement tool, for the run tools and for the read
+--- tools, the sentence for the test layout tool naming its presets, and the
+--- paragraph for the walkthrough tool, read in the child.
 local REPORT_INSTRUCTIONS = "require('aineo.report').report_instructions(require('aineo.mcp').report_tool_name())"
   .. " .. '\\n\\n' .. require('aineo.mcp').announce_instructions()"
   .. " .. '\\n\\n' .. require('aineo.mcp').run_instructions()"
+  .. " .. '\\n\\n' .. require('aineo.mcp').read_instructions()"
   .. " .. '\\n\\n' .. require('aineo.mcp').test_layout_instructions(require('aineo.test_layout').preset_ids())"
   .. " .. '\\n\\n' .. require('aineo.mcp').walkthrough_instructions()"
 
@@ -76,14 +77,14 @@ end
 
 T[':Aineo'] = MiniTest.new_set()
 
-T[':Aineo']['without an argument tells the user its twenty-three subcommands and does nothing else'] = function()
+T[':Aineo']['without an argument tells the user its twenty-four subcommands and does nothing else'] = function()
   child.cmd('Aineo')
 
   eq(entry.messages(child), { { message = entry.USAGE, level = vim.log.levels.ERROR } })
   eq(entry.windows(child), { '' })
 end
 
-T[':Aineo']['completes its argument to its twenty-three subcommands'] = function()
+T[':Aineo']['completes its argument to its twenty-four subcommands'] = function()
   eq(child.fn.getcompletion('Aineo ', 'cmdline'), {
     'send',
     'open',
@@ -103,6 +104,7 @@ T[':Aineo']['completes its argument to its twenty-three subcommands'] = function
     'find',
     'zoom',
     'focus',
+    'terminal',
     'layout',
     'explain',
     'write',
@@ -114,7 +116,7 @@ end
 T[':Aineo']['is described with every subcommand it takes'] = function()
   eq(
     child.lua_get('vim.api.nvim_get_commands({}).Aineo.definition'),
-    'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, layout swap|left|right|mirror|vertical|horizontal|auto, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet'
+    'aineo: send, open, report, input, claude, claude-numbers, panel-numbers, sessions, new, pane agent|changes|terminal|run|explorer, explorer column, run shell, claim [id], tab new|close|{n}, diff close, find, zoom or zoom full, focus, terminal share|unshare, layout swap|left|right|mirror|vertical|horizontal|auto, [range]explain [issues] [tools] [new]|clear, [range]write [deep], office [check|states|preview [name]|new name|pack [name]|reset], cheatsheet'
   )
 end
 
@@ -122,14 +124,14 @@ T[':Aineo']['completes the subcommands that begin with what is typed'] = functio
   eq(child.fn.getcompletion('Aineo re', 'cmdline'), { 'report' })
 end
 
-T[':Aineo']['with another argument tells the user its twenty-three subcommands and does nothing else'] = function()
+T[':Aineo']['with another argument tells the user its twenty-four subcommands and does nothing else'] = function()
   child.cmd('Aineo reports')
 
   eq(entry.messages(child), { { message = entry.USAGE, level = vim.log.levels.ERROR } })
   eq(entry.windows(child), { '' })
 end
 
-T[':Aineo']['with a subcommand and more tells the user its twenty-three subcommands and does nothing else'] = function()
+T[':Aineo']['with a subcommand and more tells the user its twenty-four subcommands and does nothing else'] = function()
   local fake = claude_session.fake('entry-usage-extra', 'ready')
   entry.use_fake(child, fake)
 
@@ -185,6 +187,26 @@ T[':Aineo open']["hands Claude this editor's report server"] = function()
     claude_session.decoded_words_after(claude_session.arguments(fake), '--mcp-config'),
     { { mcpServers = servers } }
   )
+end
+
+T[':Aineo open']['tells the report server, the allowed tools and the instructions that reading buffers is off when mcp.read_buffers is false'] = function()
+  local fake = claude_session.fake('entry-open-no-buffers', 'ready')
+  entry.use_fake(child, fake, { mcp = { read_buffers = false } })
+
+  child.cmd('Aineo open')
+
+  local arguments = claude_session.arguments(fake)
+  local servers = claude_session.decoded_words_after(arguments, '--mcp-config')[1].mcpServers
+  eq(servers.aineo.env.AINEO_READ_BUFFERS, '0')
+  eq(
+    claude_session.words_after(arguments, '--allowedTools'),
+    child.lua_get("require('aineo.mcp').allowed_mcp_tools({ read_buffers = false })")
+  )
+  local instructions = claude_session.words_after(arguments, '--append-system-prompt')[1]
+  local read_paragraph =
+    child.lua_get("require('aineo.mcp').read_instructions({ read_buffers = false })")
+  eq(instructions:find(read_paragraph, 1, true) ~= nil, true)
+  eq(instructions:find('mcp__aineo__buffer_read', 1, true), nil)
 end
 
 T[':Aineo open']['lets Claude call the report tool without asking'] = function()

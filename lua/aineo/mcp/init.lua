@@ -2,13 +2,15 @@
 --- runs, described for Claude Code's `--mcp-config` and `--allowedTools`,
 --- with its tools — the report, the announcement of a worktree an agent
 --- works in and its branches, the three that run a command in the run
---- pane, read what it printed and stop it, and the one that tells aineo how
---- a project lays out its tests — and the words that tell Claude Code's
---- agents of all but the first.
+--- pane, read what it printed and stop it, the one that tells aineo how
+--- a project lays out its tests, the walkthrough's, and the three that read
+--- a terminal the user shared and the editor's open buffers — and the words
+--- that tell Claude Code's agents of all but the first.
 
 local editors = require('aineo.mcp.editors')
 local names = require('aineo.mcp.names')
 local processes = require('aineo.mcp.processes')
+local read_tools = require('aineo.mcp.read_tools')
 local walkthrough_tool = require('aineo.mcp.walkthrough_tool')
 local work_tool = require('aineo.mcp.work')
 
@@ -26,20 +28,29 @@ local RELAY =
 --- (`$XDG_CONFIG_DIRS`, `$XDG_DATA_DIRS`), whose plugins would still load and
 --- could write to the relay's stdout; `noloadplugins` loads none.
 ---
+--- With `options.read_buffers` false, the report server is told so in its
+--- environment, and neither lists nor takes the tools that list and read
+--- the editor's buffers (`aineo.mcp.read_tools`).
+---
 --- Raises an error naming the argument that is not a string.
 ---
 ---@param editor_address string the editor's server address (`v:servername`)
 ---@param editor_program string the editor's own program (`v:progpath`)
+---@param options? aineo.mcp.ServerOptions what the server serves; reading buffers is on when not given
 ---@return table<string, { type: string, command: string, args: string[], env: table<string, string> }>
-function M.mcp_servers(editor_address, editor_program)
+function M.mcp_servers(editor_address, editor_program, options)
   vim.validate('editor_address', editor_address, 'string')
   vim.validate('editor_program', editor_program, 'string')
+  local env = { [names.EDITOR_ADDRESS_VARIABLE] = editor_address }
+  if options and options.read_buffers == false then
+    env[names.READ_BUFFERS_VARIABLE] = '0'
+  end
   return {
     [names.SERVER_NAME] = {
       type = 'stdio',
       command = editor_program,
       args = { '--headless', '--clean', '--cmd', 'set noloadplugins', '-l', RELAY },
-      env = { [names.EDITOR_ADDRESS_VARIABLE] = editor_address },
+      env = env,
     },
   }
 end
@@ -99,6 +110,14 @@ function M.run_stop_tool_name()
   return ('mcp__%s__%s'):format(names.SERVER_NAME, names.RUN_STOP_TOOL)
 end
 
+--- The name Claude Code gives the tool that reads a shared terminal:
+--- `mcp__<server>__<tool>`.
+---
+---@return string
+function M.terminal_output_tool_name()
+  return ('mcp__%s__%s'):format(names.SERVER_NAME, names.TERMINAL_OUTPUT_TOOL)
+end
+
 --- The name Claude Code gives the test layout tool: `mcp__<server>__<tool>`.
 ---
 ---@return string
@@ -121,15 +140,26 @@ function M.walkthrough_plan_tool_name()
   return ('mcp__%s__%s'):format(names.SERVER_NAME, names.WALKTHROUGH_PLAN_TOOL)
 end
 
+--- The most one answer of `buffer_read` holds, as its description tells
+--- Claude: `lines` lines, and `bytes` bytes of their text.
+---
+---@return { lines: integer, bytes: integer }
+function M.buffer_read_limits()
+  return vim.deepcopy(read_tools.BUFFER_READ_LIMITS)
+end
+
 --- The tools Claude Code may call without asking the user (its
 --- `--allowedTools`): the report tool, the announcement tool, the tool
---- that reads the output of a process, the test layout tool and the
---- walkthrough plan and step tools, in that order, and nothing else — the tools that run a
---- command and stop one stay with the user's approval.
+--- that reads the output of a process, the test layout tool, the
+--- walkthrough plan and step tools, and the read tools the server serves by
+--- `options` (`aineo.mcp.read_tools`' `tools()`: the buffer tools only
+--- while reading buffers is on), in that order, and nothing else — the
+--- tools that run a command and stop one stay with the user's approval.
 ---
+---@param options? aineo.mcp.ServerOptions
 ---@return string[]
-function M.allowed_mcp_tools()
-  return {
+function M.allowed_mcp_tools(options)
+  local allowed = {
     M.report_tool_name(),
     M.announce_tool_name(),
     M.run_output_tool_name(),
@@ -137,6 +167,10 @@ function M.allowed_mcp_tools()
     M.walkthrough_plan_tool_name(),
     M.walkthrough_tool_name(),
   }
+  for _, tool in ipairs(read_tools.tools(options)) do
+    table.insert(allowed, ('mcp__%s__%s'):format(names.SERVER_NAME, tool.name))
+  end
+  return allowed
 end
 
 --- The paragraph appended to Claude Code's system prompt after the test
@@ -198,8 +232,42 @@ function M.run_instructions()
     .. ' the `total` of the answer before, to read only what is new; `ignore_case` is true by default.'
     .. ' Each line is a terminal row, and a resize renumbers the rows:'
     .. ' if `total` is smaller than your last `after_line`, read again without it.'
-    .. ' The interactive shell of the run pane is not read.'
-  ):format(M.run_tool_name(), M.run_stop_tool_name(), M.run_output_tool_name())
+    .. ' `%s` does not read the interactive shells of the run pane:'
+    .. ' `%s` reads them once the user shared them.'
+  ):format(
+    M.run_tool_name(),
+    M.run_stop_tool_name(),
+    M.run_output_tool_name(),
+    M.run_output_tool_name(),
+    M.terminal_output_tool_name()
+  )
+end
+
+--- The paragraph appended to Claude Code's system prompt after the run
+--- tools' paragraph: that a terminal is read only once the user shared it,
+--- that the agent asks the user to share one rather than guess, and how it
+--- reads only what is new; then, unless `options` turn reading buffers off,
+--- what the buffer tools read, and to keep each read small.
+---
+---@param options? aineo.mcp.ServerOptions
+---@return string
+function M.read_instructions(options)
+  local paragraph = (
+    'aineo lets you read what the user shows you in Neovim, with tools that need no approval.'
+    .. ' Read a terminal with `%s` only once the user has shared it with you:'
+    .. ' the user shares one in the terminal, in Normal mode, with `S`, or with `:Aineo terminal share`.'
+    .. ' When no terminal is shared, ask the user to share the one to read; never guess.'
+    .. ' Read it as `%s` reads a process: filter with `pattern` and a small `last`,'
+    .. ' then pass `after_line`, the `total` of the answer before, to read only what is new.'
+  ):format(M.terminal_output_tool_name(), M.run_output_tool_name())
+  if options and options.read_buffers == false then
+    return paragraph
+  end
+  return paragraph
+    .. (
+      ' `mcp__%s__%s` lists the buffers open in the editor, and `mcp__%s__%s`'
+      .. ' reads one as it is now, unsaved edits included; keep each read small, with a range or a `pattern`.'
+    ):format(names.SERVER_NAME, names.BUFFERS_TOOL, names.SERVER_NAME, names.BUFFER_READ_TOOL)
 end
 
 --- The paragraph appended to Claude Code's system prompt after the report's

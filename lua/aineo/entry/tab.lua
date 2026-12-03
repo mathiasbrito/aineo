@@ -21,6 +21,7 @@ local projects = require('aineo.entry.projects')
 local prompt = require('aineo.entry.prompt')
 local registry = require('aineo.entry.registry')
 local run_pane = require('aineo.entry.run_pane')
+local shared_terminals = require('aineo.entry.shared_terminals')
 local walkthrough_plans = require('aineo.entry.walkthrough_plan')
 
 local M = {}
@@ -876,9 +877,11 @@ local function make_tab(homes, key, callbacks)
   --- The settings a start of Claude Code in `working_directory` is given
   --- (`aineo.claude`'s `start_session()` and `join_session()`): `config`'s
   --- `claude.cmd` and `claude.hide_multiplexer`, the report server, the tools
-  --- that need no approval allowed, the instructions — the report's, then,
+  --- that need no approval allowed, both told whether `mcp.read_buffers`
+  --- lets the agent read buffers, the instructions — the report's, then,
   --- after a blank line each, the announcement tool's paragraph, the run
-  --- tools' and the test layout tool's sentence, naming the presets
+  --- tools' and the read tools' paragraphs and the test layout tool's
+  --- sentence, naming the presets
   --- (`aineo.test_layout`), then the walkthrough tool's — and the subagents' context for the `SubagentStart` hook
   --- (`aineo.mcp`), the state directory of `kept_places()`, the editor's
   --- address and program for the session hooks, and the callbacks that make
@@ -898,18 +901,21 @@ local function make_tab(homes, key, callbacks)
     local report = require('aineo.report')
     local mcp = require('aineo.mcp')
     local replacement = replacement_callbacks(working_directory)
+    local served = { read_buffers = config.mcp.read_buffers }
     offices.began_following(tab)
     return {
       cmd = config.claude.cmd,
       hide_multiplexer = config.claude.hide_multiplexer,
       cwd = working_directory,
-      mcp_servers = mcp.mcp_servers(vim.v.servername, vim.v.progpath),
-      allowed_tools = mcp.allowed_mcp_tools(),
+      mcp_servers = mcp.mcp_servers(vim.v.servername, vim.v.progpath, served),
+      allowed_tools = mcp.allowed_mcp_tools(served),
       instructions = report.report_instructions(mcp.report_tool_name())
         .. '\n\n'
         .. mcp.announce_instructions()
         .. '\n\n'
         .. mcp.run_instructions()
+        .. '\n\n'
+        .. mcp.read_instructions(served)
         .. '\n\n'
         .. mcp.test_layout_instructions(require('aineo.test_layout').preset_ids())
         .. '\n\n'
@@ -1083,7 +1089,9 @@ local function make_tab(homes, key, callbacks)
   end
 
   --- The run pane's terminals for the layout: the tab's processes, the oldest
-  --- first, with the winbar that names each one; `nil` while it runs none.
+  --- first, with the winbar that names each one and says when a shell is
+  --- shared with Claude (`aineo.entry.shared_terminals`' `BADGE_AFTER_TITLE`);
+  --- `nil` while it runs none.
   ---
   ---@return aineo.layout.RunPane|nil
   local function run_stack()
@@ -1091,7 +1099,10 @@ local function make_tab(homes, key, callbacks)
     if #buffers == 0 then
       return nil
     end
-    return { buffers = buffers, winbar = require('aineo.run').WINBAR }
+    return {
+      buffers = buffers,
+      winbar = require('aineo.run').WINBAR .. shared_terminals.BADGE_AFTER_TITLE,
+    }
   end
 
   --- The buffers aineo's layout shows: `claude_buffer`, the Claude session's
@@ -1290,6 +1301,8 @@ local function make_tab(homes, key, callbacks)
   --- that cannot open, as when Claude Code cannot start, stops the shell this
   --- call started and raises the layout's error, so that no shell runs that
   --- nothing shows. Raises `FOLDER_GONE` when the folder no longer exists.
+  --- `S` in Normal mode in the shell shares it with Claude, or stops sharing
+  --- it (`aineo.entry.shared_terminals`' `offer_sharing()`).
   --- Terminal mode is asked for as `focus_claude()` asks for it: Neovim enters
   --- it once the outermost mapping or command around it has ended, in the
   --- window current then, the shell's.
@@ -1299,7 +1312,7 @@ local function make_tab(homes, key, callbacks)
       error(FOLDER_GONE:format(folder), 0)
     end
     local ran_one = homes.shell.shell_buffer() ~= nil
-    homes.shell.start({ cwd = folder })
+    shared_terminals.offer_sharing(homes.shell.start({ cwd = folder }))
     local shown, failure = pcall(focus_pane, 'terminal')
     if not shown then
       if not ran_one then

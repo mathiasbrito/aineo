@@ -2,6 +2,7 @@
 --- sends (JSON-RPC 2.0, MCP 2025-11-25).
 
 local names = require('aineo.mcp.names')
+local read_tools = require('aineo.mcp.read_tools')
 local report = require('aineo.report')
 local run_tools = require('aineo.mcp.run_tools')
 local test_layout_tool = require('aineo.mcp.test_layout_tool')
@@ -56,8 +57,9 @@ end
 --- (`'refused'`), or not (`'declined'`).
 ---@alias aineo.mcp.DeliverAnnouncement fun(work: aineo.mcp.Work): 'taken'|'refused'|'declined', string?
 
---- How the server hands a valid call of a run tool on: the words for Claude
---- that answer it, and whether they are an error.
+--- How the server hands a valid call of a run tool, or of a read tool
+--- (`aineo.mcp.read_tools`), on: the words for Claude that answer it, and
+--- whether they are an error.
 ---@alias aineo.mcp.DeliverRunCall fun(call: aineo.mcp.RunCall): string, boolean
 
 --- How the server hands a valid call of the test layout tool on: the words
@@ -141,6 +143,22 @@ local function call_run_tool(tool, arguments, deliver_run_call)
   return tool_result(deliver_run_call(valid_call))
 end
 
+--- The result of a `tools/call` of a read tool: a valid call is handed on
+--- as a call of a run tool is, to the same deliverer, and answered with the
+--- words it gives; refused arguments are a tool error naming the field.
+---
+---@param tool string
+---@param arguments any
+---@param deliver_run_call aineo.mcp.DeliverRunCall
+---@return table result
+local function call_read_tool(tool, arguments, deliver_run_call)
+  local valid_call, refusal = read_tools.validate(tool, arguments)
+  if not valid_call then
+    return tool_result('aineo refused the call: ' .. refusal, true)
+  end
+  return tool_result(deliver_run_call(valid_call))
+end
+
 --- The result of a `tools/call` of the test layout tool: a valid call is
 --- handed on, and answered with the words the deliverer gives; refused
 --- arguments are a tool error naming the field.
@@ -187,15 +205,17 @@ local function call_walkthrough_plan(arguments, deliver_plan)
 end
 
 --- The result of a `tools/call`, by the tool it names (`call_report()`,
---- `call_announcement()`, `call_run_tool()`, `call_test_layout()`,
---- `call_walkthrough_plan()`, `call_walkthrough()`); any other tool is an
---- error -32602.
+--- `call_announcement()`, `call_run_tool()`, `call_read_tool()`,
+--- `call_test_layout()`, `call_walkthrough_plan()`, `call_walkthrough()`);
+--- any other tool, a buffer tool among them while `options` turn reading
+--- buffers off, is an error -32602.
 ---
 ---@param params table
 ---@param deliverers aineo.mcp.Deliverers
+---@param options aineo.mcp.ServerOptions?
 ---@return table? result
 ---@return aineo.mcp.Error? failure
-local function call_tool(params, deliverers)
+local function call_tool(params, deliverers, options)
   if params.name == names.REPORT_TOOL then
     return call_report(params.arguments, deliverers.report)
   end
@@ -204,6 +224,9 @@ local function call_tool(params, deliverers)
   end
   if run_tools.is_run_tool(params.name) then
     return call_run_tool(params.name, params.arguments, deliverers.run_call)
+  end
+  if read_tools.is_read_tool(params.name, options) then
+    return call_read_tool(params.name, params.arguments, deliverers.run_call)
   end
   if params.name == names.TEST_LAYOUT_TOOL then
     return call_test_layout(params.arguments, deliverers.test_layout)
@@ -219,7 +242,7 @@ end
 
 --- The result of each method the server answers, by method name, or the
 --- error it is answered with instead.
----@type table<string, fun(params: table, deliverers: aineo.mcp.Deliverers): table?, aineo.mcp.Error?>
+---@type table<string, fun(params: table, deliverers: aineo.mcp.Deliverers, options: aineo.mcp.ServerOptions?): table?, aineo.mcp.Error?>
 local RESULTS = {
   initialize = function()
     return {
@@ -231,8 +254,9 @@ local RESULTS = {
   ping = function()
     return vim.empty_dict()
   end,
-  ['tools/list'] = function()
+  ['tools/list'] = function(_, _, options)
     local tools = vim.list_extend({ report_tool(), work.announce_tool() }, run_tools.tools())
+    vim.list_extend(tools, read_tools.tools(options))
     table.insert(tools, test_layout_tool.tool())
     table.insert(tools, walkthrough_plan_tool.tool())
     table.insert(tools, walkthrough_tool.tool())
@@ -257,8 +281,9 @@ end
 ---
 ---@param message table
 ---@param deliverers aineo.mcp.Deliverers
+---@param options aineo.mcp.ServerOptions?
 ---@return table? answer
-local function answer_message(message, deliverers)
+local function answer_message(message, deliverers, options)
   if message.id == nil then
     return nil
   end
@@ -271,7 +296,7 @@ local function answer_message(message, deliverers)
     )
   end
   local params = type(message.params) == 'table' and message.params or {}
-  local result, failure = result_of(params, deliverers)
+  local result, failure = result_of(params, deliverers, options)
   if failure then
     return error_response(message.id, failure.code, failure.message)
   end
@@ -297,15 +322,17 @@ end
 --- `id`; JSON that is not an object, and a request whose `id` is null (MCP
 --- 2025-11-25 forbids a null id), with error -32600 and no `id`; a method the
 --- server does not have with error -32601; a `tools/call` of a
---- tool other than `report`, `announce_work`, the run tools, `test_layout`,
+--- tool other than `report`, `announce_work`, the run tools, the read tools
+--- `options` serve (`aineo.mcp.read_tools`' `is_read_tool()`), `test_layout`,
 --- `walkthrough_plan` and `walkthrough_step` with error -32602; a call
 --- whose arguments are refused with a tool error naming the field; and a
 --- valid `report` is handed to `deliverers.report`, a valid `announce_work`
---- to `deliverers.announcement`, and a valid call of a run tool to
---- `deliverers.run_call`, and a valid call of `test_layout` to
+--- to `deliverers.announcement`, and a valid call of a run tool or a read
+--- tool to `deliverers.run_call`, and a valid call of `test_layout` to
 --- `deliverers.test_layout`, and one of `walkthrough_plan` to
 --- `deliverers.walkthrough_plan`, and one of `walkthrough_step` to
 --- `deliverers.walkthrough`. `params` that are not an object count as none.
+--- `tools/list` lists the read tools `options` serve after the run tools.
 ---
 --- `initialize` is answered with the protocol version the server speaks,
 --- 2025-11-25, whatever the client asks for: a client that cannot speak it
@@ -314,8 +341,9 @@ end
 ---
 ---@param line string
 ---@param deliverers aineo.mcp.Deliverers
+---@param options? aineo.mcp.ServerOptions what the server serves; every tool when not given
 ---@return table? answer
-function M.answer_line(line, deliverers)
+function M.answer_line(line, deliverers, options)
   local decoded, message = pcall(vim.json.decode, line)
   if not decoded then
     return error_response(nil, PARSE_ERROR, 'Parse error: the message is not JSON')
@@ -326,7 +354,7 @@ function M.answer_line(line, deliverers)
   if message.id == vim.NIL then
     return error_response(nil, INVALID_REQUEST, 'Invalid Request: the id is null')
   end
-  return answer_message(message, deliverers)
+  return answer_message(message, deliverers, options)
 end
 
 return M

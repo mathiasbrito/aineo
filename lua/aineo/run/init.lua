@@ -506,6 +506,21 @@ local M = make_run('aineo.run')
 
 M.WINBAR = WINBAR
 
+--- Reads from `lines`, the rows of a terminal's buffer, what `query` asks
+--- for, as `read_output()` reads a process's (`aineo.run.output`'s
+--- `select()`): the matching lines, numbered, the total and how many earlier
+--- matching lines were left out; nil and why when a regex is refused or its
+--- matching runs out of time. What the read tools read a shell terminal and
+--- a buffer with.
+---
+---@param lines string[]
+---@param query aineo.run.OutputQuery
+---@return aineo.run.Selection|nil selection
+---@return string|nil failure
+function M.read_lines(lines, query)
+  return output.select(lines, query)
+end
+
 --- The number of homes made, the module's included.
 local homes_made = 1
 

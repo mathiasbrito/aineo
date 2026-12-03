@@ -1,7 +1,8 @@
 --- What aineo does for a tab with a call of a run tool its Claude Code made:
 --- starts a command at the bottom of the tab's run stack, without showing the
 --- pane, reads what a process printed, or stops a process
---- (`aineo.mcp.run_tools`).
+--- (`aineo.mcp.run_tools`); and the words that give the lines a read found,
+--- which the read tools give theirs in too (`aineo.entry.read_tools`).
 
 local M = {}
 
@@ -251,13 +252,51 @@ local function process_called(tab, name, verb)
     )
 end
 
+--- Each of `lines` as the words for the agent give a line read: its number
+--- and a colon for a line that matches or a dash for one that only lies
+--- around a match, then its text, a `--` between lines that do not follow
+--- one another.
+---
+---@param lines aineo.run.OutputLine[]
+---@return string[]
+local function numbered_lines(lines)
+  local numbered = {}
+  local previous
+  for _, line in ipairs(lines) do
+    if previous and line.number ~= previous + 1 then
+      table.insert(numbered, '--')
+    end
+    table.insert(numbered, ('%d%s %s'):format(line.number, line.is_match and ':' or '-', line.text))
+    previous = line.number
+  end
+  return numbered
+end
+
+--- The words for the agent that give the lines `selection` holds: how many
+--- earlier matching lines were left out, that none matches when none is read,
+--- then each line read (`numbered_lines()`).
+---
+---@param selection aineo.run.Selection
+---@return string[]
+local function selection_lines(selection)
+  local described = {}
+  if selection.omitted > 0 then
+    table.insert(
+      described,
+      ('(%s left out)'):format(counted(selection.omitted, 'earlier matching line'))
+    )
+  end
+  if #selection.lines == 0 then
+    table.insert(described, '(no matching lines)')
+  end
+  return vim.list_extend(described, numbered_lines(selection.lines))
+end
+
 --- The words for the agent that give what a read of the output of the
 --- process `name` found: a header with the state and the number of lines in
---- all, which is what `after_line` follows from; how many earlier matching
---- lines were left out; then each line read, its number and a colon for a
---- line that matches or a dash for one that only lies around a match, a
---- `--` between lines that do not follow one another. When `after_line` is
---- past the last line, the rows were renumbered, and the words say so.
+--- all, which is what `after_line` follows from; then the lines read
+--- (`selection_lines()`). When `after_line` is past the last line, the rows
+--- were renumbered, and the words say so.
 ---
 ---@param name string
 ---@param output aineo.run.Output
@@ -276,28 +315,12 @@ local function describe_output(name, output, after_line)
       )
     )
   end
-  if output.omitted > 0 then
-    table.insert(
-      described,
-      ('(%s left out)'):format(counted(output.omitted, 'earlier matching line'))
-    )
-  end
-  if #output.lines == 0 then
-    table.insert(described, '(no matching lines)')
-  end
-  local previous
-  for _, line in ipairs(output.lines) do
-    if previous and line.number ~= previous + 1 then
-      table.insert(described, '--')
-    end
-    table.insert(
-      described,
-      ('%d%s %s'):format(line.number, line.is_match and ':' or '-', line.text)
-    )
-    previous = line.number
-  end
-  return table.concat(described, '\n')
+  return table.concat(vim.list_extend(described, selection_lines(output)), '\n')
 end
+
+M.describe_output = describe_output
+M.numbered_lines = numbered_lines
+M.selection_lines = selection_lines
 
 --- Reads the output of the process a `run_output` call names, as the call
 --- asks (`aineo.run`'s `read_output()`), and answers with what it found

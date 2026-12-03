@@ -1340,6 +1340,7 @@ local SUBCOMMANDS = {
   'find',
   'zoom',
   'focus',
+  'terminal',
   'layout',
   'explain',
   'write',
