@@ -96,6 +96,38 @@ T['S in the terminal pane']['shares its shell with Claude, which its window’s 
   eq(winbars_of(buffer), { 'shared with Claude' })
 end
 
+--- The right-hand side of the Normal-mode mapping of `S` in `buffer`, `''`
+--- when it has none, in the child.
+---
+---@param buffer integer
+---@return string
+local function s_mapping_in(buffer)
+  return child.lua_get(
+    [[vim.api.nvim_buf_call(..., function()
+      return vim.fn.maparg('S', 'n')
+    end)]],
+    { buffer }
+  )
+end
+
+T['S is mapped'] = MiniTest.new_set()
+
+T['S is mapped']['in the terminal pane’s shell and in a run pane shell, and in no other buffer'] = function()
+  open_layout('terminal-share-mapped')
+  local pane_shell = show_terminal_in_normal_mode()
+  entry.press(child, '\\X')
+  local run_shell = child.lua_get([[vim.api.nvim_get_current_buf()]])
+  local report = child.fn.bufnr('aineo://report')
+
+  local mappings = { s_mapping_in(pane_shell), s_mapping_in(run_shell), s_mapping_in(report) }
+
+  eq(mappings, {
+    '<Plug>(aineo-terminal-share-toggle)',
+    '<Plug>(aineo-terminal-share-toggle)',
+    '',
+  })
+end
+
 T['S in the terminal pane']['pressed again stops sharing it, and the winbar goes'] = function()
   open_layout('terminal-share-key-again')
   local buffer = show_terminal_in_normal_mode()
