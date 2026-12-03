@@ -1,7 +1,9 @@
 --- The run tools' side of the report server: what `tools/list` says of
 --- `run`, `run_output` and `run_stop`, which start a command in the run pane
 --- of the tab whose Claude Code calls them, read what a process printed and
---- stop it.
+--- stop it; and the checking of a call's arguments by the fields of its tool
+--- (`validate_fields()`), and the words on regexes and terminal rows, which
+--- the read tools share (`aineo.mcp.read_tools`).
 
 local names = require('aineo.mcp.names')
 
@@ -14,15 +16,32 @@ local ONLY_ON_REQUEST = 'Call this only when the user explicitly asks you to %s;
   .. ' Claude Code asks the user to approve every call, even in auto and bypass-permissions modes;'
   .. ' in dontAsk mode the call is denied.'
 
---- What the description of `run_output` teaches of the regexes it takes.
-local REGEX_HELP = table.concat({
-  '`pattern` and `exclude` are Vim regexes, taken very magic (`\\v`):',
+--- What a read tool's description teaches of the Vim regexes it takes, after
+--- the words that name them, such as "`pattern` is a Vim regex, ":
+--- `run_output`'s and `aineo.mcp.read_tools`' `terminal_output`'s.
+M.VIM_REGEX_HELP = table.concat({
+  'taken very magic (`\\v`):',
   '`error|warn`, `(GET|POST) /api` and `\\d{3}` work as written, and `<` and `>` are word boundaries;',
   'the characters `= @ % & ~ {` are operators and must be escaped with a backslash to match',
   'themselves: `level\\=error`, `\\~/project`, `a \\&\\& b`.',
   'Lookarounds are written `(x)@=`, `(x)@!`, `(x)@<=` and `(x)@<!`, and there is no `(?i)`:',
   'use `ignore_case`, true by default.',
 }, ' ')
+
+--- What a read tool's description says of the lines of a terminal it reads,
+--- and of what renumbers them: `run_output`'s and `terminal_output`'s.
+M.TERMINAL_ROWS_HELP = table.concat({
+  'Each line is a terminal row: a line longer than the terminal is wrapped over several rows,',
+  "and a resize of the pane or the 'scrollback' limit renumbers the rows,",
+  'so `after_line` is valid only while `total` has not dropped:',
+  'if `total` is smaller than the `after_line` you passed, read again without it.',
+}, ' ')
+
+--- What a read tool's description says of the time its matching may take
+--- (`aineo.run.output`'s `MATCH_BUDGET_MS`): `run_output`'s and
+--- `terminal_output`'s.
+M.MATCH_BUDGET_HELP =
+  'Matching is stopped after 2000 ms in all, and answered as an error: try a simpler pattern.'
 
 --- A string argument of at least one character.
 local NON_EMPTY_STRING = { type = 'string', minLength = 1 }
@@ -81,17 +100,15 @@ local function run_output_tool()
       'to read only what came after it.',
       '`exclude` drops lines, `DEBUG` for example, and a dropped line is never read, not even as context;',
       '`context` adds lines around each match, with no maximum.',
-      'Each line is a terminal row: a line longer than the terminal is wrapped over several rows,',
-      "and a resize of the pane or the 'scrollback' limit renumbers the rows,",
-      'so `after_line` is valid only while `total` has not dropped:',
-      'if `total` is smaller than the `after_line` you passed, read again without it.',
+      M.TERMINAL_ROWS_HELP,
       'The answer holds the numbered lines, the total number of lines, whether the process runs',
       'or how it exited, and how many earlier matching lines were left out.',
       'The interactive shell of the run pane, `shell`, is not read; any other process is,',
       'an interactive program included.',
-      'Matching is stopped after 2000 ms in all, and answered as an error: try a simpler pattern.',
+      M.MATCH_BUDGET_HELP,
       '`name`, `pattern` and `exclude` are at most 4096 bytes.',
-      REGEX_HELP,
+      '`pattern` and `exclude` are Vim regexes,',
+      M.VIM_REGEX_HELP,
     }, ' '),
     inputSchema = {
       type = 'object',
@@ -130,10 +147,10 @@ local function run_stop_tool()
   }
 end
 
---- A call of a run tool: the tool, and its arguments, each present argument
---- valid.
+--- A call of a run tool, or of a read tool (`aineo.mcp.read_tools`): the
+--- tool, and its arguments, each present argument valid.
 ---@class aineo.mcp.RunCall
----@field tool string `run`, `run_output` or `run_stop`
+---@field tool string `run`, `run_output` or `run_stop`; for a read tool, `terminal_output`, `buffers` or `buffer_read`
 ---@field arguments table<string, string|boolean|integer>
 
 --- The longest command a call may give, in bytes.
@@ -283,25 +300,27 @@ local function first_unknown_key(arguments, fields)
   return unknown[1] and tostring(unknown[1])
 end
 
---- The call of the run tool `tool` that `arguments` make, or nil and why
---- they are refused.
+--- The call of the tool `tool` that `arguments` make, by the fields of
+--- that tool, `fields`, or nil and why they are refused.
 ---
---- The arguments are an object whose fields are those of the tool
---- (`FIELDS`); a field given as a JSON null (`vim.NIL`) counts as not given.
---- A required field that is missing, a field of the wrong kind or out of
---- range, and any other key are refused, the reason naming the field, such
---- as `last: expected an integer of at least 1`. The call returned holds
---- the fields that were given, in a new table.
+--- The arguments are an object whose fields are `fields`, each of a kind
+--- this file knows (`KINDS`: `command`, `label`, `text`, `flag`, `count`);
+--- a field given as a JSON null (`vim.NIL`) counts as not given. A required
+--- field that is missing, a field of the wrong kind or out of range, and any
+--- other key are refused, the reason naming the field, such as `last:
+--- expected an integer of at least 1`. The call returned holds the fields
+--- that were given, in a new table. What `validate()` checks a run tool's
+--- call by, and `aineo.mcp.read_tools` a read tool's.
 ---
----@param tool string one of the run tools
+---@param tool string
+---@param fields aineo.mcp.RunField[]
 ---@param arguments any
 ---@return aineo.mcp.RunCall? call
 ---@return string? refusal
-function M.validate(tool, arguments)
+function M.validate_fields(tool, fields, arguments)
   if type(arguments) ~= 'table' or (vim.islist(arguments) and next(arguments) ~= nil) then
     return nil, 'arguments: expected an object'
   end
-  local fields = FIELDS[tool]
   local given = {}
   for _, field in ipairs(fields) do
     local value = arguments[field.name]
@@ -323,6 +342,17 @@ function M.validate(tool, arguments)
     return nil, ('%s: not a field of %s'):format(unknown, tool)
   end
   return { tool = tool, arguments = given }
+end
+
+--- The call of the run tool `tool` that `arguments` make, or nil and why
+--- they are refused, by the tool's fields (`FIELDS`, `validate_fields()`).
+---
+---@param tool string one of the run tools
+---@param arguments any
+---@return aineo.mcp.RunCall? call
+---@return string? refusal
+function M.validate(tool, arguments)
+  return M.validate_fields(tool, FIELDS[tool], arguments)
 end
 
 --- The three run tools, as `tools/list` describes them: `run`, `run_output`

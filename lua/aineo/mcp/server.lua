@@ -38,7 +38,8 @@ end
 --- fails gets none; the next line is answered as usual.
 ---
 ---@param deliverers aineo.mcp.Deliverers
-function M.serve_stdio(deliverers)
+---@param options? aineo.mcp.ServerOptions what the server serves (`aineo.mcp.protocol`'s `answer_line()`)
+function M.serve_stdio(deliverers, options)
   local closed = false
   local stdio
   local function send(answer)
@@ -48,7 +49,7 @@ function M.serve_stdio(deliverers)
     limit = LINE_LIMIT,
     on_line = function(line)
       answer_safely(function()
-        local answer = line ~= '' and protocol.answer_line(line, deliverers)
+        local answer = line ~= '' and protocol.answer_line(line, deliverers, options)
         if answer then
           send(answer)
         end

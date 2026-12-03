@@ -22,6 +22,16 @@ M.RUN_OUTPUT_TOOL = 'run_output'
 --- The name of the server's tool that stops a process of the run pane.
 M.RUN_STOP_TOOL = 'run_stop'
 
+--- The name of the server's tool that reads a terminal the user shared.
+M.TERMINAL_OUTPUT_TOOL = 'terminal_output'
+
+--- The name of the server's tool that lists the editor's open buffers.
+M.BUFFERS_TOOL = 'buffers'
+
+--- The name of the server's tool that reads one of the editor's open
+--- buffers.
+M.BUFFER_READ_TOOL = 'buffer_read'
+
 --- The name of the server's tool that tells aineo how a project lays out
 --- its tests.
 M.TEST_LAYOUT_TOOL = 'test_layout'
@@ -35,6 +45,11 @@ M.WALKTHROUGH_PLAN_TOOL = 'walkthrough_plan'
 
 --- The environment variable that tells the relay which editor to deliver to.
 M.EDITOR_ADDRESS_VARIABLE = 'AINEO_EDITOR_ADDRESS'
+
+--- The environment variable that tells the relay, set to `0`, that the user
+--- turned reading buffers off (`mcp.read_buffers`): the buffer tools are
+--- then neither listed nor taken.
+M.READ_BUFFERS_VARIABLE = 'AINEO_READ_BUFFERS'
 
 --- The environment variable that tells the relay the token of the start of
 --- Claude Code it serves.

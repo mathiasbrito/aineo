@@ -9,7 +9,9 @@
 --- on; and each announcement to the editor that started Claude Code alone,
 --- with that token, its worktree's absolute path normalised
 --- (`aineo.mcp.announcement`); and each call of a
---- run tool likewise (`aineo.mcp.run_calls`), and of the test layout tool
+--- run tool likewise (`aineo.mcp.run_calls`), and of a read tool the same way,
+--- the buffer tools left out when its environment turns reading buffers off
+--- (`aineo.mcp.read_tools`), and of the test layout tool
 --- (`aineo.mcp.test_layout_tool`) and the walkthrough tools
 --- (`aineo.mcp.walkthrough_plan_tool`, `aineo.mcp.walkthrough_tool`). Its Claude Code
 --- process is its parent, and its state directory its
@@ -103,4 +105,4 @@ require('aineo.mcp.server').serve_stdio({
       token = context.token,
     }, call)
   end,
-})
+}, { read_buffers = vim.env[names.READ_BUFFERS_VARIABLE] ~= '0' })

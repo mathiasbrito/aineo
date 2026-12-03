@@ -71,6 +71,7 @@ local DEFAULTS = {
       reading = { 'cat', 'head', 'tail', 'less', 'bat', 'sed -n' },
     },
   },
+  mcp = { read_buffers = true },
 }
 
 local T = MiniTest.new_set()
@@ -380,6 +381,26 @@ T['resolve_config()']['refuses a file_beside_explorer that is not a boolean']['a
   expect.error(function()
     config.resolve_config({ layout = { file_beside_explorer = value } }, nil)
   end, 'layout%.file_beside_explorer: expected boolean')
+end
+
+T['resolve_config()']['keeps mcp.read_buffers false from either source, true by default'] = function()
+  local from_global = config.resolve_config({ mcp = { read_buffers = false } }, nil)
+  local from_setup = config.resolve_config(nil, { mcp = { read_buffers = false } })
+
+  eq({ from_global.mcp.read_buffers, from_setup.mcp.read_buffers }, { false, false })
+  eq(config.resolve_config(nil, nil).mcp.read_buffers, true)
+end
+
+T['resolve_config()']['refuses an mcp.read_buffers that is not a boolean'] = MiniTest.new_set({
+  parametrize = { { 'no' }, { 0 }, { {} } },
+})
+
+T['resolve_config()']['refuses an mcp.read_buffers that is not a boolean']['as mcp.read_buffers'] = function(
+  value
+)
+  expect.error(function()
+    config.resolve_config({ mcp = { read_buffers = value } }, nil)
+  end, 'mcp%.read_buffers: expected boolean')
 end
 
 T['resolve_config()']['takes layout.panel_numbers from either source, off by default'] = function()
