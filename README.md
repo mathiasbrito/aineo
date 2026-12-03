@@ -342,6 +342,7 @@ and, in Terminal mode, `<C-\>Z` do the same.
 | Keys | Does |
 |---|---|
 | `\pt` | shows the terminal pane and moves into the shell, in Terminal mode |
+| `S` | in Normal mode in the shell, or in a `\X` shell of the run pane: shares it with Claude, which can then read it with `terminal_output`, or stops sharing it; the window's winbar says `shared with Claude` while it is shared. `:Aineo terminal share` and `:Aineo terminal unshare` do each half |
 
 ### Run pane
 
@@ -737,8 +738,11 @@ aineo starts Claude Code with an MCP server of its own. Its tools `report` and
 `run_stop` give Claude the run pane, and `test_layout` tells aineo where the
 project keeps its tests, `walkthrough_plan` gives your walkthrough its pane
 and `walkthrough_step` shows Claude's walkthrough of code, one step at a time.
-`report`, `announce_work`, `run_output`, `test_layout`, `walkthrough_plan` and
-`walkthrough_step` are allowed without asking; `run` and `run_stop` are not.
+`terminal_output`, `buffers` and `buffer_read` let Claude read a terminal you
+share and the buffers you have open.
+`report`, `announce_work`, `run_output`, `test_layout`, `walkthrough_plan`,
+`walkthrough_step` and the three read tools are allowed without asking; `run`
+and `run_stop` are not.
 
 - **`report`.** Claude calls it to tell you what it does: a `task`, a `status`
   (`started`, `progress`, `blocked`, `done` or `failed`), a one-line `summary`
@@ -777,6 +781,21 @@ and `walkthrough_step` shows Claude's walkthrough of code, one step at a time.
   never of the `\X` shells, and filters it by a Vim regex (`pattern`,
   `exclude`, `ignore_case`, `last`, `after_line`, `context`); the matching is
   stopped after 2 seconds. `:help aineo-run-tools` has the details.
+- **`terminal_output`, `buffers` and `buffer_read`.** They only read: nothing
+  is typed into a terminal and nothing runs. `terminal_output` reads the shell
+  of the terminal pane or a `\X` shell of the tab, once you share it with `S`
+  in Normal mode in that shell (or `:Aineo terminal share`), filtered as
+  `run_output` filters (`terminal`, `pattern`, `ignore_case`, `last`,
+  `after_line`); a terminal you have not shared is refused, and so is another
+  tab's. Claude cannot watch a terminal: it reads when you ask it to, and
+  follows what is new with `after_line`. `buffers` lists the buffers open in
+  the editor, their kind and whether they have unsaved edits, aineo's own left
+  out; `buffer_read` reads one by number or name, unsaved edits included, a
+  range (`from`, `to`) or by a `pattern`, at most 400 lines and 32768 bytes
+  an answer. `buffer_read` reads outside Claude Code's own `Read` permission
+  rules: a `.env` you have open becomes readable. `mcp.read_buffers = false`
+  turns `buffers` and `buffer_read` off. `:help aineo-terminal-share` has the
+  details.
 - **`test_layout`.** Claude calls it once per project, when it first learns
   how the project lays out its tests: a list of `rules`, each a preset by its
   id (`python.pytest.flat`, `js.jest.colocated`, `go.testing.colocated`,
@@ -994,6 +1013,9 @@ vim.g.aineo = {
       reading = { 'cat', 'head', 'tail', 'less', 'bat', 'sed -n' },
     },
   },
+  mcp = {
+    read_buffers = true,
+  },
 }
 ```
 
@@ -1042,6 +1064,7 @@ vim.g.aineo = {
 | `office.pack` | `'default'` | The pack the office draws: a name of letters, digits, `_` and `-`, or a list of names, one picked at random each time the office shows. `'default'` and `'space_station'` ship with aineo; others are found on `'runtimepath'` under `aineo-office/<name>/`. A pack that cannot be used gives way to the default, with a warning. `:Aineo office pack <name>` replaces it for this Neovim. See `:help aineo-config-office.pack`. |
 | `office.pieces` | `{}` | Art files of your own that replace pieces of the pack, by piece name: `{ desk = '~/art/desk.txt' }`. A file with a problem is left out, with a warning. See `:help aineo-config-office.pieces`. |
 | `office.commands` | the four lists in the example above | How the office tells what a shell command does: `tests`, `committing`, `searching` and `reading`, each a list of matches. A match is plain words (`'make test'`, whole words), a glob (`'cat *.md'`) or `{ lua_pattern = '^make%s+test' }`, a Lua pattern that may repeat (`*`, `+`, `-`) once at most. Heredoc bodies are not read. A command is split at `&&`, `\|\|`, `;` and `\|`, and the first class any part matches names it. A class left out has no match. See `:help aineo-config-office.commands`. |
+| `mcp.read_buffers` | `true` | Whether Claude may list and read the buffers you have open with `buffers` and `buffer_read`, outside Claude Code's own `Read` permission rules; `false` turns both off. `terminal_output` reads what you share either way. See `:help aineo-config-mcp.read_buffers`. |
 
 The highlight groups can be overridden in a colorscheme or with
 `:highlight`. The tab line uses `AineoTabLineSel`, `AineoTabLine` and

@@ -8,6 +8,11 @@ local M = {}
 --- startup file of the user's, so a case never runs the user's own shell.
 M.TEST_SHELL = '/bin/sh'
 
+--- A `'shell'` whose screen a case knows row by row: it prints `alpha`,
+--- `beta` and `gamma`, one per row, its terminal's echo off, then answers
+--- each line typed into it with `said <line>` (`printing_shell.sh`).
+M.PRINTING_SHELL = ('sh "%s"'):format(vim.fn.fnamemodify('tests/helpers/printing_shell.sh', ':p'))
+
 --- How long a wait for the shell or its process takes at most.
 M.PATIENCE_MS = 10000
 
