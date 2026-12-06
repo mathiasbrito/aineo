@@ -1,11 +1,11 @@
 --- The spots a step's `at` names: the spots of the plan's legend, and the
 --- places aineo knows by name without a legend.
 ---
---- The spot called `desk` is each agent's own: the agent with the first place
---- has the first desk of the plan, the agent with the second place the second;
---- an agent whose place has no desk in the plan goes to a desk no agent has,
---- else to the desk of an idle agent away from it, and a cat, which has no
---- place, has none.
+--- The spot called `desk` is each agent's own: the agent with the first desk
+--- (`seating.lua`) has the first desk of the plan, the agent with the second
+--- desk the second; a subagent with no desk has none until it is given one,
+--- the main agent with no desk goes to a desk no agent has, else to the desk
+--- of an idle agent away from it, and a cat, which has no place, has none.
 --- `anywhere` is a floor cell at random; `an_empty_desk` a desk no agent has;
 --- `an_idle_agents_desk` the desk of another agent in the state `idle`;
 --- `next_to_an_agent` a cell beside another agent who stands still,
@@ -68,9 +68,8 @@ local AWAY_FROM_WHAT_SCARED_IT = 'away_from_what_scared_it'
 ---@field layout aineo.office_scene.FloorLayout
 ---@field taken table<aineo.office_scene.Spot, string> the id of the character that has each spot taken
 ---@field random fun(): number a number from 0 up to, not including, 1
----@field places_taken table<integer, true> the places the agents have
 ---@field things aineo.office_scene.Things what lies on the floor
----@field agents { id: string, place: integer, state: string, column?: number, row?: number, path: aineo.office_scene.Cell[] }[] the agents
+---@field agents { id: string, place: integer, desk?: integer, state: string, column?: number, row?: number, path: aineo.office_scene.Cell[] }[] the agents
 ---@field animals? { id: string, kind: string, column?: number, row?: number, path: aineo.office_scene.Cell[] }[] the animals: the cats, the mice
 
 ---@type table<aineo.office_scene.FloorLayout, integer[]>
@@ -192,8 +191,14 @@ end
 ---@param world aineo.office_scene.SpotWorld
 ---@return aineo.office_scene.Spot[]
 local function empty_desks(world)
+  local taken = {}
+  for _, agent in ipairs(world.agents) do
+    if agent.desk then
+      taken[agent.desk] = true
+    end
+  end
   return vim.tbl_filter(function(desk)
-    return not world.places_taken[desk.number]
+    return not taken[desk.number]
   end, world.layout.spots[OWN_DESK] or {})
 end
 
@@ -206,8 +211,8 @@ local function idle_agents_desks(world, character)
   local desks = world.layout.spots[OWN_DESK] or {}
   local found = {}
   for _, agent in ipairs(world.agents) do
-    if agent.id ~= character.id and roles.is_idle(agent) and desks[agent.place] then
-      table.insert(found, desks[agent.place])
+    if agent.id ~= character.id and roles.is_idle(agent) and agent.desk and desks[agent.desk] then
+      table.insert(found, desks[agent.desk])
     end
   end
   return found
@@ -425,7 +430,7 @@ local function subagents_screens(world, character)
   local desks = world.layout.spots[OWN_DESK] or {}
   local found = {}
   for _, agent in ipairs(world.agents) do
-    local desk = desks[agent.place]
+    local desk = agent.desk and desks[agent.desk]
     local spot = desk
       and agent.id ~= character.id
       and roles.kind_of(agent) == 'subagent'
@@ -443,10 +448,10 @@ end
 --- The spot named `its_desks_end` that faces the desk of `character`.
 ---
 ---@param world aineo.office_scene.SpotWorld
----@param character { place?: integer }
+---@param character { desk?: integer }
 ---@return aineo.office_scene.Spot[]
 local function end_of_its_desk(world, character)
-  local desk = (world.layout.spots[OWN_DESK] or {})[character.place]
+  local desk = character.desk and (world.layout.spots[OWN_DESK] or {})[character.desk]
   local spot = desk and spot_facing_the_desk(world, 'its_desks_end', desk)
   return spot and { spot } or {}
 end
@@ -507,13 +512,14 @@ local function open_spots_choice(world, all, character, even_if_taken)
   return { open = open, any = #all > 0 }
 end
 
---- The desk `character` goes to: its own, the desk of its place; when the
---- plan has none for its place, a desk no agent has that no other character
---- is at, else the desk of an idle agent away from it; none for a cat, which
---- has no place.
+--- The desk `character` goes to: its own, the desk of its number; for a
+--- subagent with no desk, which waits for one, none; for the main agent with
+--- no desk the plan has, a desk no agent has that no other character is at,
+--- else the desk of an idle agent away from it; none for a cat, which has no
+--- place.
 ---
 ---@param world aineo.office_scene.SpotWorld
----@param character { id: string, place?: integer }
+---@param character { id: string, place?: integer, desk?: integer }
 ---@param even_if_taken boolean
 ---@return aineo.office_scene.SpotChoice
 local function desk_choice(world, character, even_if_taken)
@@ -521,9 +527,12 @@ local function desk_choice(world, character, even_if_taken)
     return { open = {}, any = false }
   end
   local desks = world.layout.spots[OWN_DESK] or {}
-  local own = desks[character.place]
+  local own = character.desk and desks[character.desk]
   if own then
     return { open = { own }, any = true }
+  end
+  if character.desk == nil and roles.kind_of(character) == 'subagent' then
+    return { open = {}, any = #desks > 0 }
   end
   local empty = open_spots_choice(world, empty_desks(world), character, even_if_taken)
   if #empty.open > 0 then
@@ -603,9 +612,9 @@ end
 
 --- The spots named `name` that `character` may go to, and whether there are
 --- any of the name. For `anywhere`, the one floor cell the random source
---- picks; for `desk`, the character's own, or, when the plan has none for its
---- place, the free desks no agent has, else those of idle agents away from
---- them.
+--- picks; for `desk`, the character's own, none for a subagent with no desk,
+--- or, for the main agent with none the plan has, the free desks no agent
+--- has, else those of idle agents away from them.
 ---
 ---@param world aineo.office_scene.SpotWorld
 ---@param name string

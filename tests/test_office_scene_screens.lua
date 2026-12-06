@@ -16,22 +16,26 @@ local MONITOR_ART = {
   ['art/glow.txt'] = 'colours: G = green\nanchor: 0, 0\n---\nGG\nGG\n',
 }
 
+--- The agents of the packs of monitors, who type with a screen showing the
+--- glow.
+local TYPISTS = {
+  agent = {
+    colours = { scene.AGENT, scene.SECOND_AGENT },
+    poses = {
+      standing = { art = { 'person' } },
+      walking = { art = { 'person' } },
+      typing = { art = { 'person' }, screen = 'glow' },
+    },
+  },
+}
+
 --- The pack of the monitors, whose agents sit at a seat and, in the state
 --- `working`, type with a screen showing the glow.
 ---
 ---@return aineo.office_pack.Pack
 local function monitor_pack()
   return scene.people_pack(MONITOR_PLAN, { m = { piece = 'monitor' }, s = { spot = 'seat' } }, {
-    characters = {
-      agent = {
-        colours = { scene.AGENT, scene.SECOND_AGENT },
-        poses = {
-          standing = { art = { 'person' } },
-          walking = { art = { 'person' } },
-          typing = { art = { 'person' }, screen = 'glow' },
-        },
-      },
-    },
+    characters = TYPISTS,
     activities = {
       stand = { steps = { { at = 'seat' } } },
       work = { steps = { { at = 'seat', pose = 'typing' } } },
@@ -156,6 +160,31 @@ T['a screen']['begins at its first frame when its agent takes the pose'] = funct
   stage.advance(scene.agents_in('working'), 1.6)
 
   eq(scene.group_at(stage.picture(), 3, 0), 'AineoOfficePixel_ff0000_885500')
+end
+
+T['a screen']['shows the pose of the agent moved to its desk when the office shrinks'] = function()
+  local pack = scene.people_pack(
+    '# plan\n ~~~\n m..\n s..\n',
+    { m = { piece = 'monitor' }, s = { spot = 'desk' } },
+    {
+      characters = TYPISTS,
+      activities = {
+        stand = { steps = { { at = 'desk' } } },
+        work = { steps = { { at = 'desk', pose = 'typing' } } },
+      },
+      states = { standing = 'stand', working = 'work' },
+    },
+    MONITOR_ART
+  )
+  local stage = scene.stage_of(pack, 9, 2)
+  local main, three = { id = 'main', state = 'working' }, { id = 'three', state = 'working' }
+  stage.advance({ main, { id = 'two', state = 'working' }, three }, 0)
+  stage.advance({ main, three }, 1)
+
+  stage.resize(6, 2)
+  stage.advance({ main, three }, 2)
+
+  eq(scene.group_at(stage.picture(), 4, 0), ON_BROWN)
 end
 
 return T

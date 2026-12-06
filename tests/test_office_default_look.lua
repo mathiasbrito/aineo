@@ -137,13 +137,13 @@ local function where_written(rows, word)
   return nil
 end
 
-T['the desks']['write the name of their agent on the plate under the desk top'] = function()
+T['the desks']['write the name of their agent, a subagent’s first name, on the plate under the desk top'] = function()
   local agents = default.agents(2, 'writing_code')
   local _, picture = office_at(agents, 0)
   local plan_rows = vim.list_slice(default.text_rows(picture, 1), 1, SIZE[2] - 5)
 
   eq(
-    { where_written(plan_rows, 'main'), where_written(plan_rows, 'sub2') },
+    { where_written(plan_rows, 'main'), where_written(plan_rows, 'Mei') },
     { { 22, 18 }, { 22, 102 } }
   )
 end
@@ -165,10 +165,10 @@ T['the desks']['name the agent that sits at them where the width cuts the seat o
 
   eq({
     where_written(plan_rows, 'main'),
-    where_written(plan_rows, 'sub2'),
-    where_written(plan_rows, 'sub3'),
-    where_written(plan_rows, 'sub4'),
-    where_written(plan_rows, 'sub5'),
+    where_written(plan_rows, 'Mei'),
+    where_written(plan_rows, 'Oskar'),
+    where_written(plan_rows, 'Fatima'),
+    where_written(plan_rows, 'Liam'),
   }, { { 22, 18 }, { 22, 102 }, { 22, 130 }, { 38, 18 }, { 38, 46 } })
 end
 

@@ -240,4 +240,22 @@ T['a test verdict']['is on the screen of its own agent only'] = function()
   eq(top_text(picture, 10, 2), '✓ ')
 end
 
+T['a monitor']['shows the clue of the agent moved to its desk when the office shrinks'] = function()
+  local pack = scene.people_pack(
+    '# plan\n ~~~~~~~~~~\n m.........\n s.........\n',
+    { m = { piece = 'monitor' }, s = { spot = 'desk' } },
+    { text_colours = { status = STATUS_COLOUR } },
+    MONITOR_ART
+  )
+  local stage = scene.stage_of(pack, 30, 2)
+  local main, three = agent('main', 'working'), agent('three', 'on_the_web', { web_clue = 'CLUE' })
+  stage.advance({ main, agent('two', 'working'), three }, 100)
+  stage.advance({ main, three }, 101)
+
+  stage.resize(20, 2)
+  stage.advance({ main, three }, 102)
+
+  eq(top_text(stage.picture(), 12, 6), 'CLUE  ')
+end
+
 return T

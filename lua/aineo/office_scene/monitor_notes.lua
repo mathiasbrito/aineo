@@ -25,7 +25,7 @@ local FAILED = { glyph = '✗', colour = '#f38ba8' }
 local function owner_of(drawing, placed)
   return placed.owner_place
     and vim.iter(drawing.agents):find(function(agent)
-      return drawing.places[agent.id] == placed.owner_place
+      return drawing.desks[agent.id] == placed.owner_place
     end)
 end
 

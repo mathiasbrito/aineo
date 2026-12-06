@@ -75,6 +75,15 @@ local function meta_of(path)
   return meta
 end
 
+--- The type of agent a subagent's meta file, decoded as `meta`, says it is,
+--- as Claude Code names it there (`agentType`); none when it says none.
+---
+---@param meta table
+---@return string|nil
+local function agent_type_in(meta)
+  return type(meta.agentType) == 'string' and meta.agentType or nil
+end
+
 --- Whether the meta file at `path` says its subagent is over: it carries
 --- `finished` or `stoppedByUser`. A meta file that says nothing (`meta_of()`)
 --- leaves its subagent taken to run.
@@ -94,7 +103,10 @@ end
 --- `subagent_started` signal and then, as they are written, the signals of its
 --- lines from the first. A `subagent_started` signal names the call of the
 --- session's agent that started the subagent (`call`, as its meta file tells
---- it) and when its transcript was last written (`written_at`). A subagent
+--- it), the type of agent it is (`agent_type`, the meta file's `agentType`)
+--- and when its transcript was last written (`written_at`). A running
+--- subagent that arrived with no type is given it, once its meta file names
+--- one, by a `subagent_typed` signal carrying `agent_type`. A subagent
 --- whose meta file says it is over gives the signals of the lines it wrote
 --- last, then `subagent_finished`, and is followed no more. A subagent whose
 --- meta file has not been written is taken to run.
@@ -116,6 +128,8 @@ function M.follow_subagents(options)
   local over = {}
   ---@type table<string, true> the subagents the folder held when the follower started
   local present_at_start = {}
+  ---@type table<string, true> the running subagents whose type is known
+  local typed = {}
 
   ---@param id string
   ---@return string
@@ -136,15 +150,18 @@ function M.follow_subagents(options)
   ---@param id string
   ---@param past boolean
   local function arrive(id, past)
-    local started_by = meta_of(meta_path(id)).toolUseId
+    local meta = meta_of(meta_path(id))
+    local started_by = meta.toolUseId
     local transcript = vim.uv.fs_stat(transcript_path(id))
     options.on_signal({
       agent = id,
       kind = 'subagent_started',
       replayed = past or nil,
       call = type(started_by) == 'string' and started_by or nil,
+      agent_type = agent_type_in(meta),
       written_at = transcript and transcript.mtime.sec + transcript.mtime.nsec / 1e9,
     })
+    typed[id] = agent_type_in(meta) ~= nil or nil
     if stopped then
       return
     end
@@ -175,9 +192,22 @@ function M.follow_subagents(options)
     end
   end
 
+  --- Tells the type of the running subagent `id`, which arrived with none,
+  --- once its meta file names one.
+  ---
+  ---@param id string
+  local function tell_type(id)
+    local agent_type = agent_type_in(meta_of(meta_path(id)))
+    if agent_type then
+      typed[id] = true
+      options.on_signal({ agent = id, kind = 'subagent_typed', agent_type = agent_type })
+    end
+  end
+
   --- Looks at the folder: starts the subagents it holds that are new and
   --- running (up to `MAX_RUNNING_SUBAGENTS`), ends those whose meta file says
-  --- they are over.
+  --- they are over, and tells the type of those that run untyped once their
+  --- meta file names it.
   ---
   ---@param past boolean whether what the folder holds was there before the follower started
   local function look(past)
@@ -190,6 +220,8 @@ function M.follow_subagents(options)
       end
       if running[id] and is_over(meta_path(id)) then
         leave(id)
+      elseif running[id] and not typed[id] then
+        tell_type(id)
       elseif not running[id] and not over[id] and running_count < MAX_RUNNING_SUBAGENTS then
         if is_over(meta_path(id)) then
           over[id] = true
