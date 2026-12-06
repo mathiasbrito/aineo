@@ -49,16 +49,19 @@ local function code_lines_of(path)
   end, vim.fn.readfile(path))
 end
 
---- The module names `line` passes to `require`, directly or through `pcall`.
+--- The aineo module names `line` holds as string literals, quoted or in long
+--- brackets: what a `require` of one would be handed, whether the name is
+--- written in the call, kept in a constant or a table first, or split from
+--- the call across lines. A name made by concatenation is not seen.
 ---
 ---@param line string
 ---@return string[]
-local function required_in(line)
+local function aineo_modules_named_in(line)
   local names = {}
-  for name in line:gmatch('require%s*%(?%s*[\'"]([%w_.]+)[\'"]') do
+  for name in line:gmatch('[\'"](aineo%.[%w_.]+)[\'"]') do
     table.insert(names, name)
   end
-  for name in line:gmatch('pcall%(%s*require%s*,%s*[\'"]([%w_.]+)[\'"]') do
+  for name in line:gmatch('%[=*%[(aineo%.[%w_.]+)%]=*%]') do
     table.insert(names, name)
   end
   return names
@@ -85,16 +88,16 @@ local function is_office_file(path)
   return home ~= nil and OFFICE_HOMES[home] == true
 end
 
---- Each module a file of the office requires that is aineo's and outside
---- the office's homes, as `<path>: <module>`.
+--- Each module a file of the office names that is aineo's and outside the
+--- office's homes, as `<path>: <module>`.
 ---
 ---@return string[]
-local function office_requires_outside()
+local function aineo_modules_named_by_the_office()
   local reaching_out = {}
   for _, path in ipairs(lua_files_under({ 'lua/aineo' })) do
     if is_office_file(path) then
       for _, line in ipairs(code_lines_of(path)) do
-        for _, name in ipairs(required_in(line)) do
+        for _, name in ipairs(aineo_modules_named_in(line)) do
           local home = home_of(name)
           if home and not OFFICE_HOMES[home] then
             table.insert(reaching_out, path .. ': ' .. name)
@@ -115,7 +118,7 @@ local function office_modules_named_outside_the_locator()
   for _, path in ipairs(lua_files_under({ 'lua', 'plugin' })) do
     if not is_office_file(path) then
       for _, line in ipairs(code_lines_of(path)) do
-        for name in line:gmatch('[\'"](aineo%.[%w_.]+)[\'"]') do
+        for _, name in ipairs(aineo_modules_named_in(line)) do
           local is_the_locators = path == LOCATOR and name == ENTRY_MODULE
           if OFFICE_HOMES[home_of(name)] and not is_the_locators then
             table.insert(reaching_in, path .. ': ' .. name)
@@ -129,8 +132,8 @@ end
 
 T['the office'] = MiniTest.new_set()
 
-T['the office']['requires no aineo module outside its own homes'] = function()
-  eq(office_requires_outside(), {})
+T['the office']['names no aineo module outside its own homes'] = function()
+  eq(aineo_modules_named_by_the_office(), {})
 end
 
 T['aineo'] = MiniTest.new_set()
