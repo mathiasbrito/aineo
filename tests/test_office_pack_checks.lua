@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The states the tiny pack maps.
 local TINY_STATES = {
@@ -45,7 +46,13 @@ local function pack_problems(changes, extra_files)
     vim.tbl_extend('force', { ['pack.lua'] = text }, extra_files or {})
   )
   local told = {}
-  for _, problem in ipairs(office_pack.check({ name = 'small', folders = { folder } })) do
+  for _, problem in
+    ipairs(office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = 'small',
+      folders = { folder },
+    }))
+  do
     table.insert(told, { problem.file, problem.line, problem.message })
   end
   return told, text
@@ -69,12 +76,24 @@ local T = MiniTest.new_set({
 T['the tiny pack'] = MiniTest.new_set()
 
 T['the tiny pack']['has no problem'] = function()
-  eq(office_pack.check({ name = 'tiny', folders = { TINY_FOLDER }, state_names = TINY_STATES }), {})
+  eq(
+    office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = 'tiny',
+      folders = { TINY_FOLDER },
+      state_names = TINY_STATES,
+    }),
+    {}
+  )
 end
 
 T['the tiny pack']['is loaded whole'] = function()
-  local pack, problems =
-    office_pack.load({ name = 'tiny', folders = { TINY_FOLDER }, state_names = TINY_STATES })
+  local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'tiny',
+    folders = { TINY_FOLDER },
+    state_names = TINY_STATES,
+  })
 
   eq(problems, {})
   eq(pack.name, 'tiny')
@@ -143,7 +162,11 @@ T['an activity']['is told never to play when the floor lacks a spot of its steps
   })
   local folder = files.write_pack(pack_root(), 'small', { ['pack.lua'] = text })
 
-  local problems = office_pack.check({ name = 'small', folders = { folder } })
+  local problems = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+  })
 
   eq(#problems, 1)
   eq(problems[1].line, files.line_of(text, 'activities'))
@@ -194,7 +217,11 @@ T['an activity']['of the pack it is based on is told at the floor of the pack th
     ['art/person.txt'] = false,
   })
 
-  local problems = office_pack.check({ name = 'child', folders = { folder } })
+  local problems = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'child',
+    folders = { folder },
+  })
 
   eq(#problems, 2)
   eq(problems[1].line, files.line_of(text, 'floor'))

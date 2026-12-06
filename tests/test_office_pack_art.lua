@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The directory the packs of one case are written in, emptied.
 ---
@@ -26,7 +27,11 @@ end
 ---@param art_text string
 ---@return aineo.office_pack.Piece|nil
 local function probe_piece(art_text)
-  local pack = office_pack.load({ name = 'small', folders = { pack_with_art(art_text) } })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { pack_with_art(art_text) },
+  })
   return pack.pieces.probe
 end
 
@@ -36,7 +41,11 @@ end
 ---@param art_text string
 ---@return table[]
 local function probe_problems(art_text)
-  local problems = office_pack.check({ name = 'small', folders = { pack_with_art(art_text) } })
+  local problems = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { pack_with_art(art_text) },
+  })
   local told = {}
   for _, problem in ipairs(problems) do
     assert(problem.file == 'art/probe.txt', 'a problem in another file: ' .. problem.file)
@@ -307,7 +316,14 @@ T['a pack']['may have 500 art files'] = function()
   end
   local folder = files.write_pack(pack_root(), 'small', extra)
 
-  eq(office_pack.check({ name = 'small', folders = { folder } }), {})
+  eq(
+    office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = 'small',
+      folders = { folder },
+    }),
+    {}
+  )
 end
 
 T['a pack']['is told to have more than 500 art files, and the ones over are left out'] = function()
@@ -317,7 +333,11 @@ T['a pack']['is told to have more than 500 art files, and the ones over are left
   end
   local folder = files.write_pack(pack_root(), 'small', extra)
 
-  local pack, problems = office_pack.load({ name = 'small', folders = { folder } })
+  local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+  })
 
   eq(#problems, 1)
   eq(problems[1].message, 'the pack has more than 500 art files')

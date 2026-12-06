@@ -280,6 +280,19 @@ T['a match']['with a lua_pattern Lua cannot read matches nothing'] = function()
   eq(state_while_running('make test', commands), 'running_a_command')
 end
 
+T['a match']['with a lua_pattern the tracker’s pattern check refuses matches nothing'] = function()
+  local story = office_signals.tell({
+    commands = { tests = { { lua_pattern = '^make%s+test' } } },
+    lua_pattern_problem = function()
+      return 'refused by the host'
+    end,
+  })
+
+  story.started('a', 'Bash', { command = 'make test' })
+
+  eq(story.state(), 'running_a_command')
+end
+
 T['a match']['with a lua_pattern that is no string matches nothing'] = function()
   local commands = { tests = { { lua_pattern = 5 } } }
 

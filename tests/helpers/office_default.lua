@@ -7,6 +7,7 @@
 
 local office_pack = require('aineo.office_pack')
 local office_scene = require('aineo.office_scene')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 local M = {}
 
@@ -27,6 +28,7 @@ M.CAT_COLOUR = '#7f00ff'
 ---@return aineo.office_pack.Pack
 function M.load_pack(name)
   local pack, problem = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = name or 'default',
     folders = vim.api.nvim_get_runtime_file('aineo-office', true),
   })

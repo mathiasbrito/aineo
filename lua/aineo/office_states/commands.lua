@@ -104,11 +104,12 @@ end
 ---
 ---@param segments string[]
 ---@param rules aineo.office_states.Rule[]
+---@param lua_pattern_problem fun(pattern: string): string|nil the check of a rule's Lua pattern (`matching.matches()`)
 ---@return boolean
-local function any_segment_matches(segments, rules)
+local function any_segment_matches(segments, rules, lua_pattern_problem)
   return vim.iter(segments):any(function(segment)
     return vim.iter(rules):any(function(rule)
-      return matching.matches(rule, segment)
+      return matching.matches(rule, segment, lua_pattern_problem)
     end)
   end)
 end
@@ -121,14 +122,15 @@ end
 ---
 ---@param command any the call's `command`
 ---@param classes aineo.office_states.CommandClasses
+---@param lua_pattern_problem fun(pattern: string): string|nil the check of a match's Lua pattern (`matching.matches()`)
 ---@return string state
-function M.state_of_command(command, classes)
+function M.state_of_command(command, classes, lua_pattern_problem)
   if type(command) ~= 'string' then
     return STATE_OF_UNCLASSED_COMMAND
   end
   local segments = segments_of(matching.shortened(without_heredoc_bodies(command)))
   for _, class in ipairs(CLASSES) do
-    if any_segment_matches(segments, classes[class.name] or {}) then
+    if any_segment_matches(segments, classes[class.name] or {}, lua_pattern_problem) then
       return class.state
     end
   end

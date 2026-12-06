@@ -6384,6 +6384,19 @@ panes column it covers (shown with `\O` while there); it closes only when the
 cursor enters the panes column afterwards. In a window smaller than 60 columns
 by 24 rows the office draws one line saying so in place of the scene.
 
+The office is a plugin of its own, aineo-office, which aineo finds the first
+time it is needed: when a tab's layout opens, or when `:Aineo office` or
+`:checkhealth aineo` asks for it, never as aineo loads. aineo keeps the
+commands: `:Aineo office` and each of its words (|:Aineo-office|) reach the
+office through it, and the office takes its settings from `office` in aineo's
+configuration. When aineo-office is not installed, each word of
+`:Aineo office` says, in one line, that the office is a plugin of its own,
+aineo-office, that is not installed, and does nothing else; a tab has no
+office, and nothing else says a word. `:checkhealth aineo` says so too, and
+warns when the configuration gives `office` settings that nothing reads. When
+aineo-office speaks another version of the office API than aineo, the same
+one line names both versions.
+
 The rest of this chapter has two halves. For the person who uses the office:
 what it tells apart (|aineo-office-states|), the report cards
 (|aineo-office-cards|), which session it acts out (|aineo-office-session|),

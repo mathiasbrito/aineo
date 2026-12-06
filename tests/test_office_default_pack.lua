@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local office_pack = require('aineo.office_pack')
 local office_states = require('aineo.office_states')
 local default = dofile('tests/helpers/office_default.lua')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The folders the default pack is searched in: those of 'runtimepath', where
 --- the checkout puts `aineo-office`.
@@ -55,7 +56,14 @@ T['the default pack']['gives every state of the vocabulary, and nothing else, an
 end
 
 T['the default pack']['has no problem when it is checked'] = function()
-  eq(office_pack.check({ name = 'default', folders = folders() }), {})
+  eq(
+    office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = 'default',
+      folders = folders(),
+    }),
+    {}
+  )
 end
 
 T['the default pack']['loads from the aineo-office folder of the checkout'] = function()

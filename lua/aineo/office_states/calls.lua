@@ -39,6 +39,7 @@ local STATE_OF_UNCLASSED_TOOL = 'working'
 ---@class aineo.office_states.CallSettings
 ---@field report_tool? string the name of aineo's report tool, as Claude Code calls it; none when the office is told of none
 ---@field commands? aineo.office_states.CommandClasses the classes of shell commands; none when the office is told of none
+---@field lua_pattern_problem fun(pattern: string): string|nil what is wrong with a Lua pattern of a match, `nil` when nothing is; a pattern it finds a problem with matches nothing
 
 --- The state of an agent running the shell command a call carries: a
 --- background job when the call asks to run in the background, else the state
@@ -51,7 +52,11 @@ local function state_of_shell_call(input, settings)
   if input.run_in_background == true then
     return 'background_job'
   end
-  return commands.state_of_command(input.command, settings.commands or {})
+  return commands.state_of_command(
+    input.command,
+    settings.commands or {},
+    settings.lua_pattern_problem
+  )
 end
 
 --- The state of an agent while the tool call `signal` starts runs.
