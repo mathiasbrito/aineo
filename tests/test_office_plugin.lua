@@ -22,9 +22,23 @@ T['the office entry module']['speaks version 1 of the office API'] = function()
   eq(require('aineo.office_plugin').api_version, 1)
 end
 
-T['the office entry module']['refuses to make an office from a host of another version, in one line'] = function()
+T['the office entry module']['refuses a host of another version, in one line, whatever it is asked'] =
+  MiniTest.new_set({
+    parametrize = {
+      { 'new_office', { {} } },
+      { 'check_pack', { { name = 'default' } } },
+      { 'load_pack', { { name = 'default' } } },
+      { 'settings', {} },
+      { 'check_health', { nil } },
+    },
+  })
+
+T['the office entry module']['refuses a host of another version, in one line, whatever it is asked']['asked'] = function(
+  name,
+  more_arguments
+)
   MiniTest.expect.error(function()
-    require('aineo.office_plugin').new_office(host_of_version_2(), {})
+    require('aineo.office_plugin')[name](host_of_version_2(), unpack(more_arguments))
   end, vim.pesc(REFUSES_VERSION_2))
 end
 
