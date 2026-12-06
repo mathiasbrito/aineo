@@ -1,6 +1,7 @@
 --- The stage of the office: a pack's floor plan laid out to a size, the agents
 --- on it, and the picture of it at a time.
 
+local agent_names = require('aineo.office_scene.agent_names')
 local director_module = require('aineo.office_scene.director')
 local floor_layout = require('aineo.office_scene.floor_layout')
 local painter = require('aineo.office_scene.painter')
@@ -20,7 +21,7 @@ local M = {}
 ---@class aineo.office_scene.Stage
 ---@field advance fun(agents: aineo.office_states.Agent[], now: number, asked?: table<string, string>) puts the agents where their states and the time put them, and has each kind of animal `asked` names play the activity it names (a script, as the preview's); `now` is in seconds, from any origin
 ---@field picture fun(): aineo.office_scene.Picture what the stage shows as of the last `advance()`
----@field resize fun(width: integer, height: integer) lays the plan out again for a new size; each agent keeps its activity and its step, at the spot of the same name and number
+---@field resize fun(width: integer, height: integer) lays the plan out again for a new size; each agent keeps its activity and its step, at the spot of the same name and number, and the agents are seated again at the desks the new size has (`director.lua`)
 
 --- A stage for the office of `options.pack`, `options.width` by
 --- `options.height` cells, with no agent on it.
@@ -40,6 +41,8 @@ function M.new_stage(options)
   local width, height = options.width, options.height
   local now = 0
   local agents_shown = {}
+  ---@type table<string, string>
+  local names = {}
   local plan_height, layout, director
 
   local function lay_out()
@@ -61,6 +64,7 @@ function M.new_stage(options)
   function stage.advance(agents, time, asked)
     now = time
     agents_shown = agents
+    names = agent_names.names_of(agents, names)
     director.update(agents, time, asked)
   end
 
@@ -80,6 +84,9 @@ function M.new_stage(options)
       plan_height = plan_height,
       agents = agents_shown,
       places = director.places(),
+      desks = director.desks(),
+      waiting_for_desks = director.waiting_for_desks(),
+      names = names,
       activities_played = director.activities_played(),
       state_labels = options.state_labels or {},
       wall_time = options.clock and options.clock(),

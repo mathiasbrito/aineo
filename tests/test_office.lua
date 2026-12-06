@@ -837,10 +837,7 @@ T['the subagents the office brings in']['leave out one whose transcript was last
 
   child.lua([[_G.office.show_now()]])
 
-  eq(
-    { office_text():find('newhelper') ~= nil, office_text():find('oldhelper') ~= nil },
-    { true, false }
-  )
+  eq({ office_text():find('Dalia') ~= nil, office_text():find('Arjun') ~= nil }, { true, false })
 end
 
 T['resetting the office'] = MiniTest.new_set()
@@ -854,10 +851,7 @@ T['resetting the office']['forgets every agent, the main agent walking in again'
 
   child.lua([[_G.office.reset()]])
 
-  eq(
-    { office_text():find('helper') ~= nil, office_text():find('arriving') ~= nil },
-    { false, true }
-  )
+  eq({ office_text():find('Lucia') ~= nil, office_text():find('arriving') ~= nil }, { false, true })
 end
 
 T['resetting the office']['acts out what the transcripts say from then on'] = function()
@@ -875,7 +869,7 @@ T['resetting the office']['acts out what the transcripts say from then on'] = fu
 
   eq(
     wait_until(function()
-      return office_text():find('helper') ~= nil
+      return office_text():find('Lucia') ~= nil
     end),
     true
   )
@@ -924,7 +918,7 @@ T['resetting the office']['holds when the office follows the session again'] = f
   vim.wait(QUIET_MS)
 
   eq(
-    { office_text():find('helper') ~= nil, office_text():find('standing', 1, true) ~= nil },
+    { office_text():find('Lucia') ~= nil, office_text():find('standing', 1, true) ~= nil },
     { false, true }
   )
 end
@@ -940,7 +934,7 @@ T['resetting the office']['that could not show leaves the next show replaying th
   child.lua([[_G.pack_folders = vim.api.nvim_get_runtime_file('aineo-office', true)]])
   child.lua([[_G.office.show_now()]])
 
-  eq(wait_for_words('helper'), true)
+  eq(wait_for_words('Lucia'), true)
 end
 
 T['waking'] = MiniTest.new_set()

@@ -1,6 +1,6 @@
 --- The painter of the office: draws the floor, the pieces of the plan and the
---- agents the director placed onto a canvas, back to front, and gives the
---- canvas's picture.
+--- agents the director placed onto a canvas, back to front, then the note of
+--- the agents that wait for a desk, and gives the canvas's picture.
 
 local canvas_module = require('aineo.office_scene.canvas')
 local figures = require('aineo.office_scene.figures')
@@ -8,6 +8,7 @@ local furniture = require('aineo.office_scene.furniture')
 local items = require('aineo.office_scene.items')
 local lying_pieces = require('aineo.office_scene.lying_pieces')
 local status_list = require('aineo.office_scene.status_list')
+local waiting_note = require('aineo.office_scene.waiting_note')
 
 local M = {}
 
@@ -46,6 +47,7 @@ function M.paint(drawing)
   vim.list_extend(to_paint, figures.items(canvas, drawing))
   items.paint_in_depth_order(to_paint)
   figures.write_effects(canvas, drawing)
+  waiting_note.paint(canvas, drawing)
   if drawing.plan_height < drawing.height then
     status_list.paint(canvas, drawing)
   end
