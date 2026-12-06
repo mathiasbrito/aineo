@@ -6385,8 +6385,10 @@ cursor enters the panes column afterwards. In a window smaller than 60 columns
 by 24 rows the office draws one line saying so in place of the scene.
 
 The office is a plugin of its own, aineo-office, which aineo finds the first
-time it is needed: when a tab's layout opens, or when `:Aineo office` or
-`:checkhealth aineo` asks for it, never as aineo loads. aineo keeps the
+time it is needed: when aineo reads its configuration, which holds the
+office's settings (as a tab's layout opens, or as a command reads a setting),
+or when `:Aineo office` or `:checkhealth aineo` asks for it; never as aineo
+loads, nor by `setup()` until aineo has run a command. aineo keeps the
 commands: `:Aineo office` and each of its words (|:Aineo-office|) reach the
 office through it, and the office takes its settings from `office` in aineo's
 configuration. When aineo-office is not installed, each word of
