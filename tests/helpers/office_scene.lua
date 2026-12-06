@@ -6,6 +6,7 @@ local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
 local office_scene = require('aineo.office_scene')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 local M = {}
 
@@ -135,7 +136,11 @@ function M.new(directory_name)
         ['floor.txt'] = plan,
       })
     )
-    return assert(office_pack.load({ name = 'scene', folders = { folder } }))
+    return assert(office_pack.load({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = 'scene',
+      folders = { folder },
+    }))
   end
 
   --- Loads a pack whose agents are one cell wide in every pose, so that the

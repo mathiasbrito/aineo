@@ -10,8 +10,9 @@
 ---   - a glob, a string with a `*` or a `?` in it: it matches a text as a
 ---     whole, `*` for any run of characters and `?` for any one character;
 ---   - `{ lua_pattern = '^make%s+test' }`: a Lua pattern, found anywhere in the
----     text, that Lua reads whole and that repeats (`*`, `+`, `-`) once at most
----     (`aineo.config`'s `lua_pattern_problem()`); any other matches nothing;
+---     text, that the pattern check the caller hands it finds no problem
+---     with (Lua reads it whole and it repeats once at most); any other
+---     matches nothing;
 ---   - a boolean or a number: it matches a value that is equal to it.
 ---
 --- What a rule can cost, for a text of any length: only the first
@@ -21,8 +22,6 @@
 --- many stars it has. A Lua pattern of one repetition takes a few milliseconds
 --- at most on its bytes, which Lua's matcher, written in C, cannot be stopped
 --- from; that is why it may repeat once.
-
-local config = require('aineo.config')
 
 local M = {}
 
@@ -145,23 +144,37 @@ local function glob_matches(glob, text)
   return glob_at > #glob
 end
 
---- Whether a Lua pattern has a problem, by the pattern, remembered.
----@type table<string, boolean>
-local has_problem = {}
+--- Whether a Lua pattern has a problem, by the pattern check that told and
+--- then by the pattern, remembered.
+---@type table<function, table<string, boolean>>
+local has_problem = setmetatable({}, { __mode = 'k' })
 
---- Whether `text` matches the Lua pattern `pattern`. A pattern that Lua
---- cannot read whole or that repeats more than once matches nothing: the
---- setting and the pack's check refuse it by name, so the office does not
---- complain on every call.
+--- Whether `lua_pattern_problem` finds a problem with `pattern`, remembered
+--- for that check.
+---
+---@param pattern string
+---@param lua_pattern_problem fun(pattern: string): string|nil
+---@return boolean
+local function is_refused(pattern, lua_pattern_problem)
+  has_problem[lua_pattern_problem] = has_problem[lua_pattern_problem] or {}
+  local told = has_problem[lua_pattern_problem]
+  if told[pattern] == nil then
+    told[pattern] = lua_pattern_problem(pattern) ~= nil
+  end
+  return told[pattern]
+end
+
+--- Whether `text` matches the Lua pattern `pattern`. A pattern
+--- `lua_pattern_problem` finds a problem with (Lua cannot read it whole, or it
+--- repeats more than once) matches nothing: the setting and the pack's check
+--- refuse it by name, so the office does not complain on every call.
 ---
 ---@param text string
 ---@param pattern string
+---@param lua_pattern_problem fun(pattern: string): string|nil
 ---@return boolean
-local function matches_pattern(text, pattern)
-  if has_problem[pattern] == nil then
-    has_problem[pattern] = config.lua_pattern_problem(pattern) ~= nil
-  end
-  if has_problem[pattern] then
+local function matches_pattern(text, pattern, lua_pattern_problem)
+  if is_refused(pattern, lua_pattern_problem) then
     return false
   end
   local read, found = pcall(string.find, text:sub(1, M.LONGEST_TEXT_FOR_PATTERN), pattern)
@@ -172,12 +185,13 @@ end
 ---
 ---@param rule aineo.office_states.Rule
 ---@param value any the text or value to match; a text is matched by its first `LONGEST_TEXT` bytes
+---@param lua_pattern_problem fun(pattern: string): string|nil what is wrong with a Lua pattern, `nil` when nothing is: a rule's pattern it finds a problem with matches nothing
 ---@return boolean
-function M.matches(rule, value)
+function M.matches(rule, value, lua_pattern_problem)
   if type(rule) == 'table' then
     return type(rule.lua_pattern) == 'string'
       and type(value) == 'string'
-      and matches_pattern(M.shortened(value), rule.lua_pattern)
+      and matches_pattern(M.shortened(value), rule.lua_pattern, lua_pattern_problem)
   end
   if type(rule) ~= 'string' then
     return rule == value

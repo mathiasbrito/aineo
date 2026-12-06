@@ -12,14 +12,13 @@
 --- }, { at_least_one_of = { 'art', 'like' } })
 --- ```
 
-local config = require('aineo.config')
-
 local M = {}
 
 ---@class aineo.office_pack.SchemaContext
 ---@field report aineo.office_pack.Report tells a problem of `pack.lua`
 ---@field lines table<table, table<string|integer, integer>> the line each entry of each table starts on
 ---@field known table<string, table<string, true>> the names the pack has, by kind: `piece`, `effect`, `pose`, `activity`, `thing`, `state`, `colour`
+---@field lua_pattern_problem fun(pattern: string): string|nil what is wrong with a Lua pattern of the pack, `nil` when nothing is
 
 ---@class aineo.office_pack.SchemaNode
 ---@field kind string
@@ -72,7 +71,8 @@ M.text_colour = {
 M.cells = { kind = 'cells', expected = 'text of characters one cell wide' }
 
 --- A Lua pattern a pack may match with: one Lua reads whole that repeats once
---- at most (`aineo.config`'s `lua_pattern_problem()`).
+--- at most, which the context's `lua_pattern_problem()` finds no problem
+--- with.
 M.pattern = {
   kind = 'pattern',
   expected = 'a Lua pattern Lua reads whole that repeats once at most',
@@ -266,8 +266,8 @@ local function is_text_colour(value)
 end
 
 --- Checks of the kinds that look at one value only: whether `value` is what
---- the node says.
----@type table<string, fun(value: any, node: aineo.office_pack.SchemaNode): boolean>
+--- the node says, in the context of the pack's check.
+---@type table<string, fun(value: any, node: aineo.office_pack.SchemaNode, context: aineo.office_pack.SchemaContext): boolean>
 local SCALAR_CHECKS = {
   text = function(value)
     return type(value) == 'string'
@@ -285,8 +285,8 @@ local SCALAR_CHECKS = {
   colour = is_hex_colour,
   text_colour = is_text_colour,
   cells = is_single_cell_text,
-  pattern = function(value)
-    return type(value) == 'string' and config.lua_pattern_problem(value) == nil
+  pattern = function(value, _, context)
+    return type(value) == 'string' and context.lua_pattern_problem(value) == nil
   end,
   name = function(value)
     return type(value) == 'string' and value:match(NAME_PATTERN) ~= nil
@@ -326,7 +326,7 @@ local check_node
 ---@param line integer|nil
 ---@return boolean
 local function check_scalar(value, node, context, path, line)
-  if SCALAR_CHECKS[node.kind](value, node) then
+  if SCALAR_CHECKS[node.kind](value, node, context) then
     return true
   end
   if node.kind == 'pattern' and type(value) == 'string' then
@@ -334,7 +334,7 @@ local function check_scalar(value, node, context, path, line)
       context,
       line,
       path,
-      { expected = node.expected .. ': ' .. config.lua_pattern_problem(value) }
+      { expected = node.expected .. ': ' .. context.lua_pattern_problem(value) }
     )
   elseif node.kind == 'cells' and type(value) == 'string' then
     tell(

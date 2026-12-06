@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The states the tests' packs are checked against.
 local STATE_NAMES = { 'standing', 'working', 'resting', 'idle' }
@@ -55,7 +56,12 @@ end
 ---@return aineo.office_pack.Pack|nil
 local function loaded_pack(case, changes)
   local folder = written_pack(case, changes)
-  return office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  return office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 end
 
 --- The problems of the smallest pack with `changes`, each as `{ line,
@@ -69,7 +75,12 @@ local function pack_problems(case, changes)
   local folder, text = written_pack(case, changes)
   local told = {}
   for _, problem in
-    ipairs(office_pack.check({ name = 'small', folders = { folder }, state_names = STATE_NAMES }))
+    ipairs(office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = 'small',
+      folders = { folder },
+      state_names = STATE_NAMES,
+    }))
   do
     table.insert(told, { problem.line, problem.message })
   end
@@ -232,9 +243,18 @@ local MOUSE_IN_A_HOLE = {
 T['pack.lua']['draws no mouse whose home its floor lacks, and says so'] = function()
   local folder, text = written_pack('homeless', MOUSE_IN_A_HOLE)
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
-  local told =
-    office_pack.check({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
+  local told = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq({ pack.mouse, told[1].line, told[1].message, #told }, {
     nil,
@@ -276,10 +296,24 @@ T['pack.lua']['draws, with no word said, no mouse it is given by the pack it is 
     }),
   })
 
-  local base = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
-  local pack = office_pack.load({ name = 'other', folders = { folder }, state_names = STATE_NAMES })
-  local told =
-    office_pack.check({ name = 'other', folders = { folder }, state_names = STATE_NAMES })
+  local base = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'other',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
+  local told = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'other',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq({ base.mouse ~= nil, pack.mouse, told }, { true, nil, {} })
 end

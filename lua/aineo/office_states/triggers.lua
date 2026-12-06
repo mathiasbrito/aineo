@@ -36,8 +36,9 @@ end
 ---@param trigger any
 ---@param signal aineo.transcript.Signal
 ---@param agent_kind aineo.office_states.AgentKind
+---@param lua_pattern_problem fun(pattern: string): string|nil the check of a rule's Lua pattern (`matching.matches()`)
 ---@return boolean
-local function matches_call(trigger, signal, agent_kind)
+local function matches_call(trigger, signal, agent_kind, lua_pattern_problem)
   if
     type(trigger) ~= 'table'
     or type(trigger.when) ~= 'table'
@@ -49,7 +50,7 @@ local function matches_call(trigger, signal, agent_kind)
     return false
   end
   for name, rule in pairs(trigger.when) do
-    if not matching.matches(rule, field_of_call(signal, agent_kind, name)) then
+    if not matching.matches(rule, field_of_call(signal, agent_kind, name), lua_pattern_problem) then
       return false
     end
   end
@@ -62,24 +63,24 @@ end
 ---@field seconds number the most the triggers of one call may take
 ---@field on_late fun() called when the triggers not tried yet are given up
 
---- The activity the first of `triggers`, in order, that matches the call
---- `signal` starts names; none when none matches. With a `budget`, the
---- triggers not tried when it is spent are given up, and `budget.on_late()`
---- is called.
+--- The activity the first of `settings.triggers`, in order, that matches the
+--- call `signal` starts names; none when none matches, or there are none. With
+--- a `settings.trigger_budget`, the triggers not tried when it is spent are
+--- given up, and its `on_late()` is called.
 ---
 ---@param signal aineo.transcript.Signal a `tool_started` signal
 ---@param agent_kind aineo.office_states.AgentKind
----@param triggers aineo.office_states.Trigger[]
----@param budget? aineo.office_states.TriggerBudget
+---@param settings aineo.office_states.Settings the triggers, their budget and the check of their Lua patterns
 ---@return string|nil activity
-function M.activity_of_call(signal, agent_kind, triggers, budget)
+function M.activity_of_call(signal, agent_kind, settings)
+  local budget = settings.trigger_budget
   local started = budget and budget.clock()
-  for _, trigger in ipairs(triggers) do
+  for _, trigger in ipairs(settings.triggers or {}) do
     if budget and budget.clock() - started > budget.seconds then
       budget.on_late()
       return nil
     end
-    if matches_call(trigger, signal, agent_kind) then
+    if matches_call(trigger, signal, agent_kind, settings.lua_pattern_problem) then
       return trigger.play
     end
   end

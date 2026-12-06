@@ -4,6 +4,7 @@ local eq = MiniTest.expect.equality
 
 local default = dofile('tests/helpers/office_default.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- A room wide and tall enough for the whole of the default plan.
 local ROOM = { 260, 80 }
@@ -138,8 +139,16 @@ T['the space station'] = MiniTest.new_set()
 T['the space station']['draws no mouse, its floor having no hole, and has no problem'] = function()
   local folders = vim.api.nvim_get_runtime_file('aineo-office', true)
 
-  local pack = office_pack.load({ name = 'space_station', folders = folders })
-  local told = office_pack.check({ name = 'space_station', folders = folders })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'space_station',
+    folders = folders,
+  })
+  local told = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'space_station',
+    folders = folders,
+  })
 
   eq({ pack.mouse, told }, { nil, {} })
 end

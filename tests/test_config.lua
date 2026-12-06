@@ -1,5 +1,6 @@
 local MiniTest = require('mini.test')
 local config = require('aineo.config')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 local eq = MiniTest.expect.equality
 local expect = MiniTest.expect
@@ -74,19 +75,33 @@ local DEFAULTS = {
   mcp = { read_buffers = true },
 }
 
+--- The office's settings, as the office entry module gives them.
+local OFFICE_SETTINGS = require('aineo.office_plugin').settings(office_host.host())
+
+--- aineo's configuration resolved from `global_settings` and `setup_options`
+--- with the office's settings (`aineo.config`'s `resolve_config()`).
+---
+---@param global_settings? table
+---@param setup_options? table
+---@return table config
+---@return string[] unknown_keys
+local function resolve_config(global_settings, setup_options)
+  return config.resolve_config(global_settings, setup_options, OFFICE_SETTINGS)
+end
+
 local T = MiniTest.new_set()
 
 T['resolve_config()'] = MiniTest.new_set()
 
 T['resolve_config()']['returns the defaults, and no unknown key, when nothing is set'] = function()
-  local resolved, unknown_keys = config.resolve_config(nil, nil)
+  local resolved, unknown_keys = resolve_config(nil, nil)
 
   eq(resolved, DEFAULTS)
   eq(unknown_keys, {})
 end
 
 T['resolve_config()']['takes a setting from vim.g.aineo over its default'] = function()
-  local resolved = config.resolve_config({ prefix = ',', layout = { report_height = 0.5 } }, nil)
+  local resolved = resolve_config({ prefix = ',', layout = { report_height = 0.5 } }, nil)
 
   eq(
     resolved,
@@ -98,13 +113,13 @@ T['resolve_config()']['takes a setting from vim.g.aineo over its default'] = fun
 end
 
 T['resolve_config()']['takes a setting from setup() over vim.g.aineo'] = function()
-  local resolved = config.resolve_config({ prefix = ',' }, { prefix = ';' })
+  local resolved = resolve_config({ prefix = ',' }, { prefix = ';' })
 
   eq(resolved.prefix, ';')
 end
 
 T['resolve_config()']['merges the two sources setting by setting'] = function()
-  local resolved = config.resolve_config(
+  local resolved = resolve_config(
     { layout = { report_height = 0.5 } },
     { claude = { cmd = { 'my-claude', '--verbose' } } }
   )
@@ -126,14 +141,14 @@ T['resolve_config()']['keeps false as a setting, never replacing it with the def
 T['resolve_config()']['keeps false as a setting, never replacing it with the default']['from setup()'] = function(
   key
 )
-  local resolved = config.resolve_config({}, { [key] = false })
+  local resolved = resolve_config({}, { [key] = false })
 
   eq(resolved[key], false)
 end
 
 T['resolve_config()']['keeps claude.hide_multiplexer false, never replacing it with the default'] = function()
-  local from_setup = config.resolve_config({}, { claude = { hide_multiplexer = false } })
-  local from_global = config.resolve_config({ claude = { hide_multiplexer = false } }, nil)
+  local from_setup = resolve_config({}, { claude = { hide_multiplexer = false } })
+  local from_global = resolve_config({ claude = { hide_multiplexer = false } }, nil)
 
   eq({ from_setup.claude.hide_multiplexer, from_global.claude.hide_multiplexer }, { false, false })
 end
@@ -210,19 +225,19 @@ T['resolve_config()']['refuses a wrong value, naming its full path']['from eithe
   case
 )
   expect.error(function()
-    config.resolve_config(case.global, case.setup)
+    resolve_config(case.global, case.setup)
   end, case.refusal)
 end
 
 T['resolve_config()']['refuses an empty prefix, which would map the keys it prefixes themselves'] = function()
   expect.error(function()
-    config.resolve_config({ prefix = '' }, nil)
+    resolve_config({ prefix = '' }, nil)
   end, 'prefix: expected a non%-empty string, or false')
 end
 
 T['resolve_config()']['refuses an empty terminal prefix, which would map the keys it prefixes themselves'] = function()
   expect.error(function()
-    config.resolve_config({ terminal_prefix = '' }, nil)
+    resolve_config({ terminal_prefix = '' }, nil)
   end, 'terminal_prefix: expected a non%-empty string, or false')
 end
 
@@ -234,17 +249,17 @@ T['resolve_config()']['refuses a report height not strictly between 0 and 1']['a
   height
 )
   expect.error(function()
-    config.resolve_config({ layout = { report_height = height } }, nil)
+    resolve_config({ layout = { report_height = height } }, nil)
   end, 'layout%.report_height: expected')
 end
 
 T['resolve_config()']['takes the side Claude Code is on from either source, the left by default'] = function()
-  local from_global = config.resolve_config({ layout = { claude_side = 'right' } }, nil)
-  local from_setup = config.resolve_config(nil, { layout = { claude_side = 'right' } })
+  local from_global = resolve_config({ layout = { claude_side = 'right' } }, nil)
+  local from_setup = resolve_config(nil, { layout = { claude_side = 'right' } })
 
   eq(from_global.layout.claude_side, 'right')
   eq(from_setup.layout.claude_side, 'right')
-  eq(config.resolve_config(nil, nil).layout.claude_side, 'left')
+  eq(resolve_config(nil, nil).layout.claude_side, 'left')
 end
 
 T['resolve_config()']['refuses a side for Claude Code that is not left or right'] =
@@ -256,17 +271,17 @@ T['resolve_config()']['refuses a side for Claude Code that is not left or right'
   side
 )
   expect.error(function()
-    config.resolve_config({ layout = { claude_side = side } }, nil)
+    resolve_config({ layout = { claude_side = side } }, nil)
   end, "layout%.claude_side: expected 'left' or 'right'")
 end
 
 T['resolve_config()']['takes how the layout lies from either source, auto by default'] = function()
-  local from_global = config.resolve_config({ layout = { orientation = 'vertical' } }, nil)
-  local from_setup = config.resolve_config(nil, { layout = { orientation = 'horizontal' } })
+  local from_global = resolve_config({ layout = { orientation = 'vertical' } }, nil)
+  local from_setup = resolve_config(nil, { layout = { orientation = 'horizontal' } })
 
   eq(from_global.layout.orientation, 'vertical')
   eq(from_setup.layout.orientation, 'horizontal')
-  eq(config.resolve_config(nil, nil).layout.orientation, 'auto')
+  eq(resolve_config(nil, nil).layout.orientation, 'auto')
 end
 
 T['resolve_config()']['refuses an orientation that is not auto, horizontal or vertical'] =
@@ -278,21 +293,18 @@ T['resolve_config()']['refuses an orientation that is not auto, horizontal or ve
   orientation
 )
   expect.error(function()
-    config.resolve_config({ layout = { orientation = orientation } }, nil)
+    resolve_config({ layout = { orientation = orientation } }, nil)
   end, "layout%.orientation: expected 'auto', 'horizontal' or 'vertical'")
 end
 
 T['resolve_config()']['takes the side of the explorer column from either source, the right by default'] = function()
-  local from_global = config.resolve_config({ layout = { explorer_column = 'left' } }, nil)
-  local from_setup = config.resolve_config(nil, { layout = { explorer_column = 'right' } })
+  local from_global = resolve_config({ layout = { explorer_column = 'left' } }, nil)
+  local from_setup = resolve_config(nil, { layout = { explorer_column = 'right' } })
 
   eq(from_global.layout.explorer_column, 'left')
   eq(from_setup.layout.explorer_column, 'right')
-  eq(config.resolve_config(nil, nil).layout.explorer_column, 'right')
-  eq(
-    config.resolve_config({ layout = { explorer_column = false } }, nil).layout.explorer_column,
-    false
-  )
+  eq(resolve_config(nil, nil).layout.explorer_column, 'right')
+  eq(resolve_config({ layout = { explorer_column = false } }, nil).layout.explorer_column, false)
 end
 
 T['resolve_config()']['refuses an explorer column that is not left, right or false'] =
@@ -304,17 +316,17 @@ T['resolve_config()']['refuses an explorer column that is not left, right or fal
   column
 )
   expect.error(function()
-    config.resolve_config({ layout = { explorer_column = column } }, nil)
+    resolve_config({ layout = { explorer_column = column } }, nil)
   end, "layout%.explorer_column: expected 'left', 'right' or false")
 end
 
 T['resolve_config()']['takes the width of the explorer column from either source, a quarter of the screen by default'] = function()
-  local from_global = config.resolve_config({ layout = { explorer_width = 40 } }, nil)
-  local from_setup = config.resolve_config(nil, { layout = { explorer_width = 12 } })
+  local from_global = resolve_config({ layout = { explorer_width = 40 } }, nil)
+  local from_setup = resolve_config(nil, { layout = { explorer_width = 12 } })
 
   eq(from_global.layout.explorer_width, 40)
   eq(from_setup.layout.explorer_width, 12)
-  eq(config.resolve_config(nil, nil).layout.explorer_width, 1 / 4)
+  eq(resolve_config(nil, nil).layout.explorer_width, 1 / 4)
 end
 
 T['resolve_config()']['takes an explorer width that is a share of the screen'] = MiniTest.new_set({
@@ -324,13 +336,13 @@ T['resolve_config()']['takes an explorer width that is a share of the screen'] =
 T['resolve_config()']['takes an explorer width that is a share of the screen']['as layout.explorer_width'] = function(
   share
 )
-  local resolved = config.resolve_config({ layout = { explorer_width = share } }, nil)
+  local resolved = resolve_config({ layout = { explorer_width = share } }, nil)
 
   eq(resolved.layout.explorer_width, share)
 end
 
 T['resolve_config()']['takes an explorer width of 1 as one column, not the whole screen'] = function()
-  local resolved = config.resolve_config(nil, { layout = { explorer_width = 1 } })
+  local resolved = resolve_config(nil, { layout = { explorer_width = 1 } })
 
   eq(resolved.layout.explorer_width, 1)
 end
@@ -354,21 +366,21 @@ T['resolve_config()']['refuses an explorer width that is neither a whole number 
 )
   expect.error(
     function()
-      config.resolve_config({ layout = { explorer_width = width } }, nil)
+      resolve_config({ layout = { explorer_width = width } }, nil)
     end,
     'layout%.explorer_width: expected a whole number of at least 1 or a number strictly between 0 and 1'
   )
 end
 
 T['resolve_config()']['keeps layout.file_beside_explorer false from either source, true by default'] = function()
-  local from_global = config.resolve_config({ layout = { file_beside_explorer = false } }, nil)
-  local from_setup = config.resolve_config(nil, { layout = { file_beside_explorer = false } })
+  local from_global = resolve_config({ layout = { file_beside_explorer = false } }, nil)
+  local from_setup = resolve_config(nil, { layout = { file_beside_explorer = false } })
 
   eq(
     { from_global.layout.file_beside_explorer, from_setup.layout.file_beside_explorer },
     { false, false }
   )
-  eq(config.resolve_config(nil, nil).layout.file_beside_explorer, true)
+  eq(resolve_config(nil, nil).layout.file_beside_explorer, true)
 end
 
 T['resolve_config()']['refuses a file_beside_explorer that is not a boolean'] = MiniTest.new_set({
@@ -379,16 +391,16 @@ T['resolve_config()']['refuses a file_beside_explorer that is not a boolean']['a
   value
 )
   expect.error(function()
-    config.resolve_config({ layout = { file_beside_explorer = value } }, nil)
+    resolve_config({ layout = { file_beside_explorer = value } }, nil)
   end, 'layout%.file_beside_explorer: expected boolean')
 end
 
 T['resolve_config()']['keeps mcp.read_buffers false from either source, true by default'] = function()
-  local from_global = config.resolve_config({ mcp = { read_buffers = false } }, nil)
-  local from_setup = config.resolve_config(nil, { mcp = { read_buffers = false } })
+  local from_global = resolve_config({ mcp = { read_buffers = false } }, nil)
+  local from_setup = resolve_config(nil, { mcp = { read_buffers = false } })
 
   eq({ from_global.mcp.read_buffers, from_setup.mcp.read_buffers }, { false, false })
-  eq(config.resolve_config(nil, nil).mcp.read_buffers, true)
+  eq(resolve_config(nil, nil).mcp.read_buffers, true)
 end
 
 T['resolve_config()']['refuses an mcp.read_buffers that is not a boolean'] = MiniTest.new_set({
@@ -399,16 +411,16 @@ T['resolve_config()']['refuses an mcp.read_buffers that is not a boolean']['as m
   value
 )
   expect.error(function()
-    config.resolve_config({ mcp = { read_buffers = value } }, nil)
+    resolve_config({ mcp = { read_buffers = value } }, nil)
   end, 'mcp%.read_buffers: expected boolean')
 end
 
 T['resolve_config()']['takes layout.panel_numbers from either source, off by default'] = function()
-  local from_global = config.resolve_config({ layout = { panel_numbers = true } }, nil)
-  local from_setup = config.resolve_config(nil, { layout = { panel_numbers = true } })
+  local from_global = resolve_config({ layout = { panel_numbers = true } }, nil)
+  local from_setup = resolve_config(nil, { layout = { panel_numbers = true } })
 
   eq({ from_global.layout.panel_numbers, from_setup.layout.panel_numbers }, { true, true })
-  eq(config.resolve_config(nil, nil).layout.panel_numbers, false)
+  eq(resolve_config(nil, nil).layout.panel_numbers, false)
 end
 
 T['resolve_config()']['refuses a panel_numbers that is not a boolean'] = MiniTest.new_set({
@@ -419,19 +431,19 @@ T['resolve_config()']['refuses a panel_numbers that is not a boolean']['as layou
   value
 )
   expect.error(function()
-    config.resolve_config({ layout = { panel_numbers = value } }, nil)
+    resolve_config({ layout = { panel_numbers = value } }, nil)
   end, 'layout%.panel_numbers: expected boolean')
 end
 
 T['resolve_config()']['takes layout.claude_redraw_on_resize from either source, on by default'] = function()
-  local from_global = config.resolve_config({ layout = { claude_redraw_on_resize = false } }, nil)
-  local from_setup = config.resolve_config(nil, { layout = { claude_redraw_on_resize = false } })
+  local from_global = resolve_config({ layout = { claude_redraw_on_resize = false } }, nil)
+  local from_setup = resolve_config(nil, { layout = { claude_redraw_on_resize = false } })
 
   eq(
     { from_global.layout.claude_redraw_on_resize, from_setup.layout.claude_redraw_on_resize },
     { false, false }
   )
-  eq(config.resolve_config(nil, nil).layout.claude_redraw_on_resize, true)
+  eq(resolve_config(nil, nil).layout.claude_redraw_on_resize, true)
 end
 
 T['resolve_config()']['refuses a claude_redraw_on_resize that is not a boolean'] =
@@ -443,19 +455,19 @@ T['resolve_config()']['refuses a claude_redraw_on_resize that is not a boolean']
   value
 )
   expect.error(function()
-    config.resolve_config({ layout = { claude_redraw_on_resize = value } }, nil)
+    resolve_config({ layout = { claude_redraw_on_resize = value } }, nil)
   end, 'layout%.claude_redraw_on_resize: expected boolean')
 end
 
 T['resolve_config()']['takes the padding of the tab titles from either source, 2 by default'] = function()
-  local from_global = config.resolve_config({ tabs = { padding = 0 } }, nil)
-  local from_setup = config.resolve_config({ tabs = { padding = 0 } }, { tabs = { padding = 4 } })
-  local widest = config.resolve_config({ tabs = { padding = 8 } }, nil)
+  local from_global = resolve_config({ tabs = { padding = 0 } }, nil)
+  local from_setup = resolve_config({ tabs = { padding = 0 } }, { tabs = { padding = 4 } })
+  local widest = resolve_config({ tabs = { padding = 8 } }, nil)
 
   eq(from_global.tabs.padding, 0)
   eq(from_setup.tabs.padding, 4)
   eq(widest.tabs.padding, 8)
-  eq(config.resolve_config(nil, nil).tabs.padding, 2)
+  eq(resolve_config(nil, nil).tabs.padding, 2)
 end
 
 T['resolve_config()']['refuses a padding that is not a whole number from 0 to 8'] =
@@ -467,7 +479,7 @@ T['resolve_config()']['refuses a padding that is not a whole number from 0 to 8'
   padding
 )
   expect.error(function()
-    config.resolve_config({ tabs = { padding = padding } }, nil)
+    resolve_config({ tabs = { padding = padding } }, nil)
   end, 'tabs%.padding: expected a whole number from 0 to 8')
 end
 
@@ -475,20 +487,20 @@ local EXPLORER_LOOKS = { 'guides', 'icons', 'dim', 'counts', 'compact', 'diagnos
 
 T['resolve_config()']['takes each look of the explorer from either source, on by default'] = function()
   for _, look in ipairs(EXPLORER_LOOKS) do
-    local from_global = config.resolve_config({ explorer = { [look] = false } }, nil)
-    local from_setup = config.resolve_config(
+    local from_global = resolve_config({ explorer = { [look] = false } }, nil)
+    local from_setup = resolve_config(
       { explorer = { [look] = false } },
       { explorer = { [look] = true } }
     )
 
     eq(from_global.explorer[look], false)
     eq(from_setup.explorer[look], true)
-    eq(config.resolve_config(nil, nil).explorer[look], true)
+    eq(resolve_config(nil, nil).explorer[look], true)
   end
 end
 
 T['resolve_config()']['turns off one look of the explorer and keeps the others'] = function()
-  local resolved = config.resolve_config(nil, { explorer = { icons = false } })
+  local resolved = resolve_config(nil, { explorer = { icons = false } })
 
   eq(resolved.explorer, {
     guides = true,
@@ -502,14 +514,14 @@ T['resolve_config()']['turns off one look of the explorer and keeps the others']
 end
 
 T['resolve_config()']['takes explorer.numbers from either source, off by default'] = function()
-  local from_global = config.resolve_config({ explorer = { numbers = true } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ explorer = { numbers = true } }, nil)
+  local from_setup = resolve_config(
     { explorer = { numbers = true } },
     { explorer = { numbers = false } }
   )
 
   eq({ from_global.explorer.numbers, from_setup.explorer.numbers }, { true, false })
-  eq(config.resolve_config(nil, nil).explorer.numbers, false)
+  eq(resolve_config(nil, nil).explorer.numbers, false)
 end
 
 T['resolve_config()']['refuses a look of the explorer that is not a boolean'] = MiniTest.new_set({
@@ -528,7 +540,7 @@ T['resolve_config()']['refuses a look of the explorer that is not a boolean']['a
   look
 )
   expect.error(function()
-    config.resolve_config({ explorer = { [look] = 'no' } }, nil)
+    resolve_config({ explorer = { [look] = 'no' } }, nil)
   end, 'explorer%.' .. look .. ': expected boolean')
 end
 
@@ -607,15 +619,15 @@ T['explorer_looks()']['ignore a setting that is wrong elsewhere'] = function()
 end
 
 T['resolve_config()']['takes whether the tab line always shows from either source, true by default'] = function()
-  local from_global = config.resolve_config({ tabs = { always_show = false } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ tabs = { always_show = false } }, nil)
+  local from_setup = resolve_config(
     { tabs = { always_show = false } },
     { tabs = { always_show = true } }
   )
 
   eq(from_global.tabs.always_show, false)
   eq(from_setup.tabs.always_show, true)
-  eq(config.resolve_config(nil, nil).tabs.always_show, true)
+  eq(resolve_config(nil, nil).tabs.always_show, true)
 end
 
 T['resolve_config()']['refuses an always_show that is not a boolean'] = MiniTest.new_set({
@@ -626,20 +638,20 @@ T['resolve_config()']['refuses an always_show that is not a boolean']['as tabs.a
   always_show
 )
   expect.error(function()
-    config.resolve_config({ tabs = { always_show = always_show } }, nil)
+    resolve_config({ tabs = { always_show = always_show } }, nil)
   end, 'tabs%.always_show: expected boolean')
 end
 
 T['resolve_config()']['takes the picker of the file finder from either source, auto by default'] = function()
-  local from_global = config.resolve_config({ find = { picker = 'telescope' } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ find = { picker = 'telescope' } }, nil)
+  local from_setup = resolve_config(
     { find = { picker = 'telescope' } },
     { find = { picker = 'fzf-lua' } }
   )
 
   eq(from_global.find.picker, 'telescope')
   eq(from_setup.find.picker, 'fzf-lua')
-  eq(config.resolve_config(nil, nil).find.picker, 'auto')
+  eq(resolve_config(nil, nil).find.picker, 'auto')
 end
 
 T['resolve_config()']['takes each picker the file finder knows'] = MiniTest.new_set({
@@ -649,7 +661,7 @@ T['resolve_config()']['takes each picker the file finder knows'] = MiniTest.new_
 T['resolve_config()']['takes each picker the file finder knows']['as find.picker'] = function(
   picker
 )
-  eq(config.resolve_config({ find = { picker = picker } }, nil).find.picker, picker)
+  eq(resolve_config({ find = { picker = picker } }, nil).find.picker, picker)
 end
 
 T['resolve_config()']['refuses a picker the file finder does not know'] = MiniTest.new_set({
@@ -660,20 +672,20 @@ T['resolve_config()']['refuses a picker the file finder does not know']['as find
   picker
 )
   expect.error(function()
-    config.resolve_config({ find = { picker = picker } }, nil)
+    resolve_config({ find = { picker = picker } }, nil)
   end, 'find%.picker: expected one of auto, snacks, fzf%-lua, telescope, mini%.pick')
 end
 
 T['resolve_config()']['takes the folder of the walkthrough records from either source, walkthroughs by default'] = function()
-  local from_global = config.resolve_config({ walkthrough = { record_folder = 'records' } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ walkthrough = { record_folder = 'records' } }, nil)
+  local from_setup = resolve_config(
     { walkthrough = { record_folder = 'records' } },
     { walkthrough = { record_folder = '/srv/records' } }
   )
 
   eq(from_global.walkthrough.record_folder, 'records')
   eq(from_setup.walkthrough.record_folder, '/srv/records')
-  eq(config.resolve_config(nil, nil).walkthrough.record_folder, 'walkthroughs')
+  eq(resolve_config(nil, nil).walkthrough.record_folder, 'walkthroughs')
 end
 
 T['resolve_config()']['refuses a record folder that is not a non-empty string'] = MiniTest.new_set({
@@ -684,32 +696,32 @@ T['resolve_config()']['refuses a record folder that is not a non-empty string'][
   folder
 )
   expect.error(function()
-    config.resolve_config({ walkthrough = { record_folder = folder } }, nil)
+    resolve_config({ walkthrough = { record_folder = folder } }, nil)
   end, 'walkthrough%.record_folder: expected a non%-empty string')
 end
 
 T['resolve_config()']['takes the working branch of the changes pane from either source, none by default'] = function()
-  local from_global = config.resolve_config({ changes = { working_branch = 'origin/dev' } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ changes = { working_branch = 'origin/dev' } }, nil)
+  local from_setup = resolve_config(
     { changes = { working_branch = 'origin/dev' } },
     { changes = { working_branch = 'dev' } }
   )
 
   eq(from_global.changes, { working_branch = 'origin/dev', graph_limit = 1000 })
   eq(from_setup.changes, { working_branch = 'dev', graph_limit = 1000 })
-  eq(config.resolve_config(nil, nil).changes.working_branch, nil)
+  eq(resolve_config(nil, nil).changes.working_branch, nil)
 end
 
 T['resolve_config()']['takes the commit graph’s limit from either source, 1000 by default'] = function()
-  local from_global = config.resolve_config({ changes = { graph_limit = 50 } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ changes = { graph_limit = 50 } }, nil)
+  local from_setup = resolve_config(
     { changes = { graph_limit = 50 } },
     { changes = { graph_limit = 1 } }
   )
 
   eq(from_global.changes.graph_limit, 50)
   eq(from_setup.changes.graph_limit, 1)
-  eq(config.resolve_config(nil, nil).changes.graph_limit, 1000)
+  eq(resolve_config(nil, nil).changes.graph_limit, 1000)
 end
 
 T['resolve_config()']['refuses a graph limit that is not a whole number of at least 1'] =
@@ -721,20 +733,20 @@ T['resolve_config()']['refuses a graph limit that is not a whole number of at le
   limit
 )
   expect.error(function()
-    config.resolve_config({ changes = { graph_limit = limit } }, nil)
+    resolve_config({ changes = { graph_limit = limit } }, nil)
   end, 'changes%.graph_limit: expected a whole number of at least 1')
 end
 
 T['resolve_config()']['takes the model that explains code from either source, sonnet by default'] = function()
-  local from_global = config.resolve_config({ explain = { model = 'opus' } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ explain = { model = 'opus' } }, nil)
+  local from_setup = resolve_config(
     { explain = { model = 'opus' } },
     { explain = { model = 'haiku' } }
   )
 
   eq(from_global.explain.model, 'opus')
   eq(from_setup.explain.model, 'haiku')
-  eq(config.resolve_config(nil, nil).explain.model, 'sonnet')
+  eq(resolve_config(nil, nil).explain.model, 'sonnet')
 end
 
 T['resolve_config()']['refuses a model that is not a non-empty string'] = MiniTest.new_set({
@@ -745,20 +757,20 @@ T['resolve_config()']['refuses a model that is not a non-empty string']['as expl
   model
 )
   expect.error(function()
-    config.resolve_config({ explain = { model = model } }, nil)
+    resolve_config({ explain = { model = model } }, nil)
   end, 'explain%.model: expected a non%-empty string naming a model')
 end
 
 T['resolve_config()']['takes how long code is explained at most from either source, 180000 ms by default'] = function()
-  local from_global = config.resolve_config({ explain = { timeout_ms = 1000 } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ explain = { timeout_ms = 1000 } }, nil)
+  local from_setup = resolve_config(
     { explain = { timeout_ms = 1000 } },
     { explain = { timeout_ms = 1 } }
   )
 
   eq(from_global.explain.timeout_ms, 1000)
   eq(from_setup.explain.timeout_ms, 1)
-  eq(config.resolve_config(nil, nil).explain.timeout_ms, 180000)
+  eq(resolve_config(nil, nil).explain.timeout_ms, 180000)
 end
 
 T['resolve_config()']['refuses a timeout that is not a whole number of milliseconds of at least 1'] =
@@ -770,20 +782,20 @@ T['resolve_config()']['refuses a timeout that is not a whole number of milliseco
   timeout
 )
   expect.error(function()
-    config.resolve_config({ explain = { timeout_ms = timeout } }, nil)
+    resolve_config({ explain = { timeout_ms = timeout } }, nil)
   end, 'explain%.timeout_ms: expected a whole number of milliseconds of at least 1')
 end
 
 T['resolve_config()']['takes the deep explanation settings from either source: Sonnet, effort high and 300000 ms by default'] = function()
-  local from_global = config.resolve_config(
+  local from_global = resolve_config(
     { explain = { deep_model = 'opus', deep_effort = 'max', deep_timeout_ms = 1000 } },
     nil
   )
-  local from_setup = config.resolve_config(
+  local from_setup = resolve_config(
     { explain = { deep_model = 'opus', deep_effort = 'max', deep_timeout_ms = 1000 } },
     { explain = { deep_model = 'haiku', deep_effort = 'low', deep_timeout_ms = 1 } }
   )
-  local defaults = config.resolve_config(nil, nil).explain
+  local defaults = resolve_config(nil, nil).explain
 
   eq({
     from_global.explain.deep_model,
@@ -809,7 +821,7 @@ T['resolve_config()']['refuses a deep model that is not a non-empty string']['as
   model
 )
   expect.error(function()
-    config.resolve_config({ explain = { deep_model = model } }, nil)
+    resolve_config({ explain = { deep_model = model } }, nil)
   end, 'explain%.deep_model: expected a non%-empty string naming a model')
 end
 
@@ -822,7 +834,7 @@ T['resolve_config()']['refuses a deep effort that is not low, medium, high, xhig
   effort
 )
   expect.error(function()
-    config.resolve_config({ explain = { deep_effort = effort } }, nil)
+    resolve_config({ explain = { deep_effort = effort } }, nil)
   end, 'explain%.deep_effort: expected one of low, medium, high, xhigh, max')
 end
 
@@ -833,7 +845,7 @@ T['resolve_config()']['takes each of the five deep efforts'] = MiniTest.new_set(
 T['resolve_config()']['takes each of the five deep efforts']['as explain.deep_effort'] = function(
   effort
 )
-  eq(config.resolve_config({ explain = { deep_effort = effort } }, nil).explain.deep_effort, effort)
+  eq(resolve_config({ explain = { deep_effort = effort } }, nil).explain.deep_effort, effort)
 end
 
 T['resolve_config()']['refuses a deep timeout that is not a whole number of milliseconds of at least 1'] =
@@ -845,20 +857,20 @@ T['resolve_config()']['refuses a deep timeout that is not a whole number of mill
   timeout
 )
   expect.error(function()
-    config.resolve_config({ explain = { deep_timeout_ms = timeout } }, nil)
+    resolve_config({ explain = { deep_timeout_ms = timeout } }, nil)
   end, 'explain%.deep_timeout_ms: expected a whole number of milliseconds of at least 1')
 end
 
 T['resolve_config()']['takes the fix settings from either source: Sonnet, effort high and 300000 ms by default'] = function()
-  local from_global = config.resolve_config(
+  local from_global = resolve_config(
     { explain = { fix_model = 'opus', fix_effort = 'max', fix_timeout_ms = 1000 } },
     nil
   )
-  local from_setup = config.resolve_config(
+  local from_setup = resolve_config(
     { explain = { fix_model = 'opus', fix_effort = 'max', fix_timeout_ms = 1000 } },
     { explain = { fix_model = 'haiku', fix_effort = 'low', fix_timeout_ms = 1 } }
   )
-  local defaults = config.resolve_config(nil, nil).explain
+  local defaults = resolve_config(nil, nil).explain
 
   eq({
     from_global.explain.fix_model,
@@ -884,7 +896,7 @@ T['resolve_config()']['refuses a fix model that is not a non-empty string']['as 
   model
 )
   expect.error(function()
-    config.resolve_config({ explain = { fix_model = model } }, nil)
+    resolve_config({ explain = { fix_model = model } }, nil)
   end, 'explain%.fix_model: expected a non%-empty string naming a model')
 end
 
@@ -897,7 +909,7 @@ T['resolve_config()']['refuses a fix effort that is not low, medium, high, xhigh
   effort
 )
   expect.error(function()
-    config.resolve_config({ explain = { fix_effort = effort } }, nil)
+    resolve_config({ explain = { fix_effort = effort } }, nil)
   end, 'explain%.fix_effort: expected one of low, medium, high, xhigh, max')
 end
 
@@ -910,7 +922,7 @@ T['resolve_config()']['refuses a fix timeout that is not a whole number of milli
   timeout
 )
   expect.error(function()
-    config.resolve_config({ explain = { fix_timeout_ms = timeout } }, nil)
+    resolve_config({ explain = { fix_timeout_ms = timeout } }, nil)
   end, 'explain%.fix_timeout_ms: expected a whole number of milliseconds of at least 1')
 end
 
@@ -924,8 +936,8 @@ local WRITE_SETTINGS = {
 }
 
 T['resolve_config()']['takes the write settings from either source: Haiku, Sonnet at effort high, 120000 and 300000 ms by default'] = function()
-  local from_global = config.resolve_config({ write = WRITE_SETTINGS }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ write = WRITE_SETTINGS }, nil)
+  local from_setup = resolve_config(
     { write = { model = 'opus' } },
     { write = vim.tbl_extend('force', WRITE_SETTINGS, { model = 'haiku', deep_effort = 'low' }) }
   )
@@ -935,7 +947,7 @@ T['resolve_config()']['takes the write settings from either source: Haiku, Sonne
     from_setup.write,
     vim.tbl_extend('force', WRITE_SETTINGS, { model = 'haiku', deep_effort = 'low' })
   )
-  eq(config.resolve_config(nil, nil).write, {
+  eq(resolve_config(nil, nil).write, {
     model = 'haiku',
     timeout_ms = 120000,
     deep_model = 'sonnet',
@@ -972,13 +984,13 @@ T['resolve_config()']['refuses a write setting that is not what it takes']['as']
   refusal
 )
   expect.error(function()
-    config.resolve_config({ write = { [key] = value } }, nil)
+    resolve_config({ write = { [key] = value } }, nil)
   end, refusal)
 end
 
 T['resolve_config()']['takes the prompt that sends marked issues from either source, a request to check them by default'] = function()
-  local from_global = config.resolve_config({ explain = { issues_prompt = 'Check these:' } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ explain = { issues_prompt = 'Check these:' } }, nil)
+  local from_setup = resolve_config(
     { explain = { issues_prompt = 'Check these:' } },
     { explain = { issues_prompt = 'Fix these:' } }
   )
@@ -986,7 +998,7 @@ T['resolve_config()']['takes the prompt that sends marked issues from either sou
   eq(from_global.explain.issues_prompt, 'Check these:')
   eq(from_setup.explain.issues_prompt, 'Fix these:')
   eq(
-    config.resolve_config(nil, nil).explain.issues_prompt,
+    resolve_config(nil, nil).explain.issues_prompt,
     'Some issues were found in this code, can you check and propose a fix if the issue holds:'
   )
 end
@@ -1000,47 +1012,46 @@ T['resolve_config()']['refuses an issues prompt that is not a non-empty string']
   prompt
 )
   expect.error(function()
-    config.resolve_config({ explain = { issues_prompt = prompt } }, nil)
+    resolve_config({ explain = { issues_prompt = prompt } }, nil)
   end, 'explain%.issues_prompt: expected a non%-empty string')
 end
 
 T['resolve_config()']['returns a key no setting knows, rather than refusing it'] = function()
-  local resolved, unknown_keys = config.resolve_config({ prefx = ',' }, nil)
+  local resolved, unknown_keys = resolve_config({ prefx = ',' }, nil)
 
   eq(resolved, DEFAULTS)
   eq(unknown_keys, { 'prefx' })
 end
 
 T['resolve_config()']['names an unknown key inside a section by its full path'] = function()
-  local _, unknown_keys = config.resolve_config({ claude = { command = { 'my-claude' } } }, nil)
+  local _, unknown_keys = resolve_config({ claude = { command = { 'my-claude' } } }, nil)
 
   eq(unknown_keys, { 'claude.command' })
 end
 
 T['resolve_config()']['returns a dotted top-level key as unknown, never as its setting'] = function()
-  local resolved, unknown_keys = config.resolve_config({ ['layout.report_height'] = 5 }, nil)
+  local resolved, unknown_keys = resolve_config({ ['layout.report_height'] = 5 }, nil)
 
   eq(resolved, DEFAULTS)
   eq(unknown_keys, { 'layout.report_height' })
 end
 
 T['resolve_config()']['returns an unknown key of the setup() options too'] = function()
-  local _, unknown_keys = config.resolve_config(nil, { autostrat = false })
+  local _, unknown_keys = resolve_config(nil, { autostrat = false })
 
   eq(unknown_keys, { 'autostrat' })
 end
 
 T['resolve_config()']["takes the classes of commands from either source, the plan's four by default"] = function()
-  local from_global =
-    config.resolve_config({ office = { commands = { tests = { 'just check' } } } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ office = { commands = { tests = { 'just check' } } } }, nil)
+  local from_setup = resolve_config(
     { office = { commands = { tests = { 'just check' } } } },
     { office = { commands = { reading = { 'cat' } } } }
   )
 
   eq(from_global.office.commands, { tests = { 'just check' } })
   eq(from_setup.office.commands, { reading = { 'cat' } })
-  eq(config.resolve_config(nil, nil).office, DEFAULTS.office)
+  eq(resolve_config(nil, nil).office, DEFAULTS.office)
 end
 
 T['resolve_config()']['takes a class of commands that has no match, and one with a glob and a Lua pattern'] = function()
@@ -1049,7 +1060,7 @@ T['resolve_config()']['takes a class of commands that has no match, and one with
     reading = { 'cat *.md', { lua_pattern = '^less%s' } },
   }
 
-  local resolved = config.resolve_config({ office = { commands = commands } }, nil)
+  local resolved = resolve_config({ office = { commands = commands } }, nil)
 
   eq(resolved.office.commands, commands)
 end
@@ -1075,7 +1086,7 @@ T['resolve_config()']['refuses classes of commands that are not a table of lists
   commands
 )
   expect.error(function()
-    config.resolve_config({ office = { commands = commands } }, nil)
+    resolve_config({ office = { commands = commands } }, nil)
   end, 'office%.commands: expected')
 end
 
@@ -1118,10 +1129,7 @@ T['resolve_config()']['refuses a Lua pattern of the commands that Lua cannot rea
   pattern
 )
   expect.error(function()
-    config.resolve_config(
-      { office = { commands = { tests = { { lua_pattern = pattern } } } } },
-      nil
-    )
+    resolve_config({ office = { commands = { tests = { { lua_pattern = pattern } } } } }, nil)
   end, 'office%.commands: expected')
 end
 
@@ -1159,23 +1167,17 @@ T['resolve_config()']['takes a Lua pattern of the commands that Lua reads whole 
 )
   local commands = { tests = { { lua_pattern = pattern } } }
 
-  local resolved = config.resolve_config({ office = { commands = commands } }, nil)
+  local resolved = resolve_config({ office = { commands = commands } }, nil)
 
   eq(resolved.office.commands, commands)
 end
 
 T['resolve_config()']['says what is wrong with a Lua pattern of the commands'] = function()
   expect.error(function()
-    config.resolve_config(
-      { office = { commands = { tests = { { lua_pattern = 'test%' } } } } },
-      nil
-    )
+    resolve_config({ office = { commands = { tests = { { lua_pattern = 'test%' } } } } }, nil)
   end, 'office%.commands: expected.*the pattern ends with')
   expect.error(function()
-    config.resolve_config(
-      { office = { commands = { tests = { { lua_pattern = '.-.-x' } } } } },
-      nil
-    )
+    resolve_config({ office = { commands = { tests = { { lua_pattern = '.-.-x' } } } } }, nil)
   end, 'office%.commands: expected.*repeat')
 end
 
@@ -1219,19 +1221,19 @@ T['lua_pattern_problem()']['says what is wrong with a pattern that repeats twice
 end
 
 T['resolve_config()']['takes the office’s idle time from either source, three minutes by default'] = function()
-  local from_global = config.resolve_config({ office = { idle_ms = 5000 } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ office = { idle_ms = 5000 } }, nil)
+  local from_setup = resolve_config(
     { office = { idle_ms = 5000 } },
     { office = { idle_ms = 90000 } }
   )
 
   eq(from_global.office.idle_ms, 5000)
   eq(from_setup.office.idle_ms, 90000)
-  eq(config.resolve_config(nil, nil).office.idle_ms, 180000)
+  eq(resolve_config(nil, nil).office.idle_ms, 180000)
 end
 
 T['resolve_config()']['turns the office’s idle countdown off with false'] = function()
-  eq(config.resolve_config({ office = { idle_ms = false } }, nil).office.idle_ms, false)
+  eq(resolve_config({ office = { idle_ms = false } }, nil).office.idle_ms, false)
 end
 
 T['resolve_config()']['refuses an office idle time that is no whole number of at least 1, and not false'] =
@@ -1243,20 +1245,20 @@ T['resolve_config()']['refuses an office idle time that is no whole number of at
   idle_ms
 )
   expect.error(function()
-    config.resolve_config({ office = { idle_ms = idle_ms } }, nil)
+    resolve_config({ office = { idle_ms = idle_ms } }, nil)
   end, 'office%.idle_ms: expected a whole number of at least 1, or false')
 end
 
 T['resolve_config()']['takes the office’s pack from either source, the default pack by default'] = function()
-  local from_global = config.resolve_config({ office = { pack = 'harbour' } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ office = { pack = 'harbour' } }, nil)
+  local from_setup = resolve_config(
     { office = { pack = 'harbour' } },
     { office = { pack = { 'harbour', 'default' } } }
   )
 
   eq(from_global.office.pack, 'harbour')
   eq(from_setup.office.pack, { 'harbour', 'default' })
-  eq(config.resolve_config(nil, nil).office.pack, 'default')
+  eq(resolve_config(nil, nil).office.pack, 'default')
 end
 
 T['resolve_config()']['refuses an office pack that is no name and no list of names'] =
@@ -1279,21 +1281,20 @@ T['resolve_config()']['refuses an office pack that is no name and no list of nam
   pack
 )
   expect.error(function()
-    config.resolve_config({ office = { pack = pack } }, nil)
+    resolve_config({ office = { pack = pack } }, nil)
   end, 'office%.pack: expected a name of letters, digits, _ and %-, or a list of names')
 end
 
 T['resolve_config()']['takes the art files of the office’s pieces from either source, none by default'] = function()
-  local from_global =
-    config.resolve_config({ office = { pieces = { desk = '/my/desk.txt' } } }, nil)
-  local from_setup = config.resolve_config(
+  local from_global = resolve_config({ office = { pieces = { desk = '/my/desk.txt' } } }, nil)
+  local from_setup = resolve_config(
     { office = { pieces = { desk = '/my/desk.txt' } } },
     { office = { pieces = { door = '/my/door.txt' } } }
   )
 
   eq(from_global.office.pieces, { desk = '/my/desk.txt' })
   eq(from_setup.office.pieces, { door = '/my/door.txt' })
-  eq(config.resolve_config(nil, nil).office.pieces, {})
+  eq(resolve_config(nil, nil).office.pieces, {})
 end
 
 T['resolve_config()']['refuses office pieces that are no table of names and files'] =
@@ -1311,18 +1312,46 @@ T['resolve_config()']['refuses office pieces that are no table of names and file
   pieces
 )
   expect.error(function()
-    config.resolve_config({ office = { pieces = pieces } }, nil)
+    resolve_config({ office = { pieces = pieces } }, nil)
   end, 'office%.pieces: expected a table of piece names and art files')
 end
 
 T['resolve_config()']['lists an office key no setting knows'] = function()
-  local _, unknown_keys = config.resolve_config({ office = { packs = 'x', pack = 'default' } }, nil)
+  local _, unknown_keys = resolve_config({ office = { packs = 'x', pack = 'default' } }, nil)
 
   eq(unknown_keys, { 'office.packs' })
 end
 
+T['resolve_config()']['takes the office table unchecked, and gives no office, when it is handed no office settings'] = function()
+  local resolved, unknown_keys = config.resolve_config(
+    { office = { pack = 5, packs = 'x' } },
+    { office = { idle_ms = 'soon' } }
+  )
+
+  eq({ office = resolved.office, unknown_keys = unknown_keys }, { unknown_keys = {} })
+end
+
+T['resolve_config()']['checks each office setting at its place among aineo’s, as before the office had settings of its own'] = function()
+  expect.error(function()
+    resolve_config({ office = { idle_ms = 'soon' }, explain = { model = 5 } }, nil)
+  end, 'office%.idle_ms: ')
+  expect.error(function()
+    resolve_config({ office = { commands = 5 }, write = { model = 5 } }, nil)
+  end, 'write%.model: ')
+end
+
+T['resolve_config()']['resolves an office setting aineo gives no place, after aineo’s own'] = function()
+  local office_settings = vim.list_extend(vim.deepcopy(OFFICE_SETTINGS), {
+    { name = 'office.lamps', default = 3, validator = 'number' },
+  })
+
+  local resolved = config.resolve_config({ office = { lamps = 5 } }, nil, office_settings)
+
+  eq(resolved.office.lamps, 5)
+end
+
 T['resolve_config()']['lists each unknown key once, in sorted order'] = function()
-  local _, unknown_keys = config.resolve_config(
+  local _, unknown_keys = resolve_config(
     { zeta = 1, alpha = 1, mu = 1, delta = 1, omega = 1 },
     { alpha = 2, beta = 2 }
   )
@@ -1332,7 +1361,7 @@ end
 
 T['resolve_config()']['shares no table with the sources'] = function()
   local setup_options = { claude = { cmd = { 'my-claude' } } }
-  local resolved = config.resolve_config(nil, setup_options)
+  local resolved = resolve_config(nil, setup_options)
 
   resolved.claude.cmd[1] = 'changed by a caller'
 
@@ -1340,10 +1369,10 @@ T['resolve_config()']['shares no table with the sources'] = function()
 end
 
 T['resolve_config()']['shares no table with the defaults between resolutions'] = function()
-  local first = config.resolve_config(nil, nil)
+  local first = resolve_config(nil, nil)
   first.claude.cmd[1] = 'changed by a caller'
 
-  local second = config.resolve_config(nil, nil)
+  local second = resolve_config(nil, nil)
 
   eq(second.claude.cmd, { 'claude' })
 end

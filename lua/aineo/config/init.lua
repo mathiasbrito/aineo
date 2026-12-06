@@ -166,44 +166,6 @@ local function is_find_picker(value)
   return vim.list_contains(FIND_PICKERS, value)
 end
 
---- Whether `value` is the name of a pack: letters, digits, `_` and `-`,
---- nothing that leads to another folder.
----
----@param value any
----@return boolean
-local function is_pack_name(value)
-  return type(value) == 'string' and value:match('^[%w_-]+$') ~= nil
-end
-
---- Whether `value` names a pack of the office, or lists names for one to be
---- picked at random: a name, or a non-empty list of them.
----
----@param value any
----@return boolean
-local function is_office_pack(value)
-  if type(value) == 'string' then
-    return is_pack_name(value)
-  end
-  return vim.islist(value) and #value > 0 and vim.iter(value):all(is_pack_name)
-end
-
---- Whether `value` names art files for pieces of the office: a table of
---- piece names to non-empty file names.
----
----@param value any
----@return boolean
-local function is_office_pieces(value)
-  if type(value) ~= 'table' then
-    return false
-  end
-  for name, file in pairs(value) do
-    if type(name) ~= 'string' or type(file) ~= 'string' or file == '' then
-      return false
-    end
-  end
-  return true
-end
-
 --- Whether `value` names the folder walkthrough records are written in: a
 --- non-empty string, a path relative to the folder Claude Code works in or an
 --- absolute one.
@@ -214,71 +176,21 @@ local function is_record_folder(value)
   return type(value) == 'string' and value ~= ''
 end
 
---- The classes of shell commands the office tells apart, in the order they are
---- tried.
-local COMMAND_CLASSES = { 'tests', 'committing', 'searching', 'reading' }
-
---- Whether `value` is one match of a class of commands: plain words or a glob,
---- a non-empty string; or a table of a `lua_pattern` string and nothing else.
----
----@param value any
----@return boolean
-local function is_command_match(value)
-  if type(value) == 'string' then
-    return value ~= ''
-  end
-  return type(value) == 'table'
-    and type(value.lua_pattern) == 'string'
-    and vim.tbl_count(value) == 1
-end
-
---- Whether `value` is the idle time of the office: a whole number of
---- milliseconds of at least 1, or `false`, which turns the office off.
----
----@param value any
----@return boolean
-local function is_idle_time(value)
-  return value == false or is_positive_count(value)
-end
-
---- Whether `value` is the classes of shell commands: a table of at most the
---- four classes, each a list of matches, the Lua patterns among them read
---- whole by Lua and repeating once at most (`M.lua_pattern_problem()`).
----
---- When a Lua pattern is what is wrong, the second result says how.
----
----@param value any
----@return boolean
----@return string|nil problem
-local function is_command_classes(value)
-  if type(value) ~= 'table' then
-    return false
-  end
-  for class, matches in pairs(value) do
-    if
-      not vim.list_contains(COMMAND_CLASSES, class)
-      or not vim.islist(matches)
-      or not vim.iter(matches):all(is_command_match)
-    then
-      return false
-    end
-    for _, match in ipairs(matches) do
-      local problem = type(match) == 'table' and M.lua_pattern_problem(match.lua_pattern)
-      if problem then
-        return false, ("the Lua pattern '%s': %s"):format(match.lua_pattern, problem)
-      end
-    end
-  end
-  return true
-end
-
 --- The old name of the setting `layout.panel_numbers`, read as that setting
 --- is (`aineo.entry.panel_numbers`); it is no look of the explorer.
 local OLD_NAME_OF_PANEL_NUMBERS = 'explorer.numbers'
 
+--- The section of the configuration whose settings are the office's: aineo
+--- hands it to the office, which owns their defaults and checks
+--- (`resolve_config()`'s `office_settings`).
+local OFFICE_SECTION = 'office'
+
 --- aineo's settings, each named by its path in `vim.g.aineo`, with its
 --- default and the check its value must pass (`vim.validate`'s validator and,
---- for a function, the words that describe what it expects).
+--- for a function, the words that describe what it expects). A setting
+--- `from_office` is the office's: it names the place in the order of the
+--- checks where the office's setting of that name is checked, and has neither
+--- default nor check of its own.
 local SETTINGS = {
   {
     name = 'prefix',
@@ -371,24 +283,9 @@ local SETTINGS = {
   { name = 'explorer.compact', default = true, validator = 'boolean' },
   { name = 'explorer.diagnostics', default = true, validator = 'boolean' },
   { name = OLD_NAME_OF_PANEL_NUMBERS, default = false, validator = 'boolean' },
-  {
-    name = 'office.idle_ms',
-    default = 180000,
-    validator = is_idle_time,
-    expected = 'a whole number of at least 1, or false',
-  },
-  {
-    name = 'office.pack',
-    default = 'default',
-    validator = is_office_pack,
-    expected = 'a name of letters, digits, _ and -, or a list of names',
-  },
-  {
-    name = 'office.pieces',
-    default = {},
-    validator = is_office_pieces,
-    expected = 'a table of piece names and art files',
-  },
+  { name = 'office.idle_ms', from_office = true },
+  { name = 'office.pack', from_office = true },
+  { name = 'office.pieces', from_office = true },
   {
     name = 'explain.model',
     default = 'sonnet',
@@ -473,27 +370,7 @@ local SETTINGS = {
     validator = is_positive_count,
     expected = 'a whole number of milliseconds of at least 1',
   },
-  {
-    name = 'office.commands',
-    default = {
-      tests = {
-        'make test',
-        'make test_file',
-        'npm test',
-        'pytest',
-        'go test',
-        'cargo test',
-        'busted',
-        'mix test',
-        'rspec',
-      },
-      committing = { 'git commit', 'git push', 'gh pr create' },
-      searching = { 'rg', 'grep', 'git grep', 'find', 'fd', 'ag', 'ack' },
-      reading = { 'cat', 'head', 'tail', 'less', 'bat', 'sed -n' },
-    },
-    validator = is_command_classes,
-    expected = 'a table of tests, committing, searching and reading, each a list of matches: a non-empty string, or { lua_pattern = <pattern> }',
-  },
+  { name = 'office.commands', from_office = true },
   { name = 'mcp.read_buffers', default = true, validator = 'boolean' },
 }
 
@@ -524,12 +401,6 @@ end
 
 local SECTIONS = sections_of(SETTINGS)
 
---- Whether a full path, such as `claude.cmd`, names a setting.
-local IS_SETTING = {}
-for _, setting in ipairs(SETTINGS) do
-  IS_SETTING[setting.name] = true
-end
-
 --- Whether a top-level key, such as `prefix`, names a setting outside any
 --- section; `layout.report_height` written as one key does not.
 local IS_TOP_LEVEL_SETTING = {}
@@ -545,19 +416,69 @@ for _, section in ipairs(SECTIONS) do
   IS_SECTION[section] = true
 end
 
---- The full paths of the keys in `source` that no setting knows — a section's
---- own keys included, as `claude.command`. Expects every section in `source`
---- to be a table.
+--- aineo's settings with the office's `office_settings` in their places
+--- (`SETTINGS`), and those of the office aineo does not place after aineo's
+--- own; without the office's settings, aineo's own alone.
+---
+---@param office_settings? aineo.office_plugin.Setting[]
+---@return { name: string, default: any, validator: any, expected?: string }[]
+local function settings_with(office_settings)
+  local unplaced = {}
+  for _, setting in ipairs(office_settings or {}) do
+    unplaced[setting.name] = setting
+  end
+  local settings = {}
+  for _, setting in ipairs(SETTINGS) do
+    local placed = setting.from_office and unplaced[setting.name]
+    if placed then
+      unplaced[setting.name] = nil
+    end
+    if placed or not setting.from_office then
+      table.insert(settings, placed or setting)
+    end
+  end
+  for _, setting in ipairs(office_settings or {}) do
+    if unplaced[setting.name] then
+      table.insert(settings, setting)
+    end
+  end
+  return settings
+end
+
+--- `source` as aineo reads it: without the office's section when the office's
+--- settings are not handed, which leaves that section unchecked; a source
+--- that is no table as it is.
+---
+---@param source any
+---@param office_settings? aineo.office_plugin.Setting[]
+---@return any
+local function as_read(source, office_settings)
+  if office_settings or type(source) ~= 'table' or source[OFFICE_SECTION] == nil then
+    return source
+  end
+  local read = vim.tbl_extend('force', {}, source)
+  read[OFFICE_SECTION] = nil
+  return read
+end
+
+--- The full paths of the keys in `source` that none of `settings` knows — a
+--- section's own keys included, as `claude.command`. Expects every section in
+--- `source` to be a table.
 ---
 ---@param source table
+---@param settings { name: string }[]
 ---@return string[]
-local function unknown_keys_in(source)
+local function unknown_keys_in(source, settings)
+  local is_setting = {}
+  for _, setting in ipairs(settings) do
+    is_setting[setting.name] = true
+  end
   local unknown = {}
   for key, value in pairs(source) do
     if IS_SECTION[key] then
       for inner_key in pairs(value) do
         local name = key .. '.' .. tostring(inner_key)
-        if not IS_SETTING[name] then
+        if not is_setting[name] then
           table.insert(unknown, name)
         end
       end
@@ -568,15 +489,16 @@ local function unknown_keys_in(source)
   return unknown
 end
 
---- The full paths of the keys no setting knows across `sources`, each named
---- once, in sorted order.
+--- The full paths of the keys none of `settings` knows across `sources`, each
+--- named once, in sorted order.
 ---
 ---@param sources table[]
+---@param settings { name: string }[]
 ---@return string[]
-local function unknown_keys_across(sources)
+local function unknown_keys_across(sources, settings)
   local named = {}
   for _, source in ipairs(sources) do
-    for _, key in ipairs(unknown_keys_in(source)) do
+    for _, key in ipairs(unknown_keys_in(source, settings)) do
       named[key] = true
     end
   end
@@ -595,12 +517,13 @@ local function value_in(source, name)
 end
 
 --- Checks every value `source` gives: the source itself and each section must
---- be tables, and each setting must pass its check. `false` counts as given.
---- Raises an error naming the offending value's full path.
+--- be tables, and each of `settings` must pass its check. `false` counts as
+--- given. Raises an error naming the offending value's full path.
 ---
 ---@param source_name string how an error names the source itself
 ---@param source any
-local function check_source(source_name, source)
+---@param settings { name: string, validator: any, expected?: string }[]
+local function check_source(source_name, source, settings)
   vim.validate(source_name, source, 'table', true)
   if source == nil then
     return
@@ -608,7 +531,7 @@ local function check_source(source_name, source)
   for _, section in ipairs(SECTIONS) do
     vim.validate(section, source[section], 'table', true)
   end
-  for _, setting in ipairs(SETTINGS) do
+  for _, setting in ipairs(settings) do
     vim.validate(
       setting.name,
       value_in(source, setting.name),
@@ -709,19 +632,28 @@ end
 --- gives — `claude.cmd`, never `cmd` — even when the other source overrides it.
 --- A key no setting knows is no error: it is returned.
 ---
+--- The office's settings (`office.*`) are those `office_settings` gives,
+--- resolved and checked as aineo's own, each at its place among them; when
+--- none are given — no office is installed — the section `office` is not read:
+--- neither checked nor resolved, and none of its keys is unknown.
+---
 ---@param global_settings? table the value of `vim.g.aineo`
 ---@param setup_options? table the options `require('aineo').setup()` recorded
+---@param office_settings? aineo.office_plugin.Setting[] the office's settings (`aineo.office_plugin`'s `settings()`)
 ---@return table config every setting, shaped as `vim.g.aineo`
 ---@return string[] unknown_keys the full paths of the keys no setting knows, each once, sorted
-function M.resolve_config(global_settings, setup_options)
-  check_source('vim.g.aineo', global_settings)
-  check_source('setup_options', setup_options)
+function M.resolve_config(global_settings, setup_options, office_settings)
+  global_settings = as_read(global_settings, office_settings)
+  setup_options = as_read(setup_options, office_settings)
+  local settings = settings_with(office_settings)
+  check_source('vim.g.aineo', global_settings, settings)
+  check_source('setup_options', setup_options, settings)
   local sources = { setup_options or {}, global_settings or {} }
   local config = {}
-  for _, setting in ipairs(SETTINGS) do
+  for _, setting in ipairs(settings) do
     put(config, setting.name, vim.deepcopy(resolve_setting(setting, sources)))
   end
-  return config, unknown_keys_across(sources)
+  return config, unknown_keys_across(sources, settings)
 end
 
 --- The value of the setting `setting` in `source`, or why it is wrong: its

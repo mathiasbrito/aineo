@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The states the tests' packs are checked against.
 local STATE_NAMES = { 'standing', 'working', 'resting', 'idle' }
@@ -16,13 +17,12 @@ local STATE_NAMES = { 'standing', 'working', 'resting', 'idle' }
 ---@return aineo.office_pack.Pack|nil pack
 ---@return aineo.office_pack.Problem[] problems
 local function load_pack(folder, more)
-  return office_pack.load(
-    vim.tbl_extend(
-      'force',
-      { name = 'small', folders = { folder }, state_names = STATE_NAMES },
-      more or {}
-    )
-  )
+  return office_pack.load(vim.tbl_extend('force', {
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+  }, more or {}))
 end
 
 --- Makes every file under `folder` unreadable, so that a load that reads
@@ -95,6 +95,7 @@ T['loading a pack again']['sees a pack that appeared in an earlier folder'] = fu
   local first_folder = vim.fs.joinpath(root, 'one', 'aineo-office')
   vim.fn.mkdir(first_folder, 'p')
   local before = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'small',
     folders = { first_folder, second },
     state_names = STATE_NAMES,
@@ -104,6 +105,7 @@ T['loading a pack again']['sees a pack that appeared in an earlier folder'] = fu
   })
 
   local after = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'small',
     folders = { first_folder, second },
     state_names = STATE_NAMES,
