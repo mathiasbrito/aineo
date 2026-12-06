@@ -3,8 +3,9 @@
 --- animated office. It is the only home of the office's context that touches
 --- windows, timers and autocommands; what the office looks like is
 --- `aineo.office_scene`'s, what an agent is doing `aineo.office_states`'s,
---- how that is read `aineo.transcript`'s, and what the art is the pack's
---- (`aineo.office_pack`).
+--- and what the art is the pack's (`aineo.office_pack`). The window is a cover
+--- of the host's and the transcript is read by the host's follower
+--- (`aineo.office_plugin.Host`): the office requires no home of aineo's.
 ---
 --- The office reads files Claude Code already writes and nothing else: it
 --- calls no Claude, sends nothing to its terminal and spends no token.
@@ -25,7 +26,6 @@
 local cards_module = require('aineo.office.cards')
 local colours = require('aineo.office.colours')
 local countdown_module = require('aineo.office.countdown')
-local cover_module = require('aineo.cover')
 local preview_module = require('aineo.office.preview')
 local screen_module = require('aineo.office.screen')
 local too_small = require('aineo.office.too_small')
@@ -47,7 +47,7 @@ local NEEDS_TRUE_COLOUR =
 local NEEDS_SINGLE_CELL_BLOCKS =
   "aineo: the office needs 'ambiwidth' to be single to draw its half blocks one cell wide, and it is double, so it does not show"
 
---- How the office's window opens (`aineo.cover`): its buffer is of the
+--- How the office's window opens (the host's cover): its buffer is of the
 --- filetype `aineo-office`, and the cursor stays where it was.
 ---@type aineo.cover.Options
 local OFFICE_COVER = { filetype = 'aineo-office', name = 'office', enter = false }
@@ -102,6 +102,7 @@ local function state_labels()
 end
 
 ---@class aineo.office.Options
+---@field host aineo.office_plugin.Host what the office takes from aineo: the cover its window is, the transcript follower and the check of a Lua pattern
 ---@field right_side fun(): aineo.layout.Area|nil the screen cells the layout's panes column takes now, nil when it shows none
 ---@field pack_folders fun(): string[] the `aineo-office` folders the office's packs are searched in, asked each time the office shows
 ---@field clock fun(): number the time in seconds, from any origin, that only grows
@@ -141,6 +142,7 @@ end
 ---@param options aineo.office.Options
 ---@return aineo.office.Office office
 function M.new_office(options)
+  vim.validate('options.host', options.host, 'table')
   vim.validate('options.right_side', options.right_side, 'function')
   vim.validate('options.pack_folders', options.pack_folders, 'function')
   vim.validate('options.clock', options.clock, 'function')
@@ -156,6 +158,7 @@ function M.new_office(options)
   vim.validate('options.transcript', options.transcript, 'function', true)
   vim.validate('options.wall_clock', options.wall_clock, 'function', true)
   offices_made = offices_made + 1
+  local cover = options.host.cover
 
   --- Whether the idle time has passed without the office showing, because it
   --- could not.
@@ -316,7 +319,7 @@ function M.new_office(options)
     showing = nil
     stop_running(open)
     pcall(vim.api.nvim_del_augroup_by_id, open.group)
-    cover_module.close(open.float)
+    cover.close(open.float)
   end
 
   --- Closes the office once the current event is over: a window cannot be
@@ -327,7 +330,7 @@ function M.new_office(options)
     vim.schedule(function()
       local open = showing
       if open and vim.api.nvim_get_current_win() == open.float.window then
-        local covered = cover_module.window_under(open.float, open.area)
+        local covered = cover.window_under(open.float, open.area)
         if covered then
           vim.api.nvim_set_current_win(covered)
         end
@@ -379,6 +382,7 @@ function M.new_office(options)
     end
     local tracker = require('aineo.office_states').new_tracker({
       commands = open.commands,
+      lua_pattern_problem = options.host.lua_pattern_problem,
       report_tool = options.report_tool,
       triggers = open.pack.triggers,
       clock = function()
@@ -398,7 +402,7 @@ function M.new_office(options)
       leave_if_over(tracker)
       return tracker, nil, went_on_at
     end
-    local follower = require('aineo.transcript').follow({
+    local follower = options.host.follow_transcript({
       path = path,
       since = since,
       on_signal = function(signal)
@@ -473,7 +477,7 @@ function M.new_office(options)
     if not area then
       close_soon()
     elseif not vim.deep_equal(area, open.area) then
-      cover_module.place(open.float, area)
+      cover.place(open.float, area)
       open.stage.resize(area.width, area.height)
       open.area = area
     end
@@ -493,7 +497,7 @@ function M.new_office(options)
         if
           is_in_current_tab_page(open)
           and not is_paused(open)
-          and cover_module.covers(open.float, entered)
+          and cover.covers(open.float, entered)
         then
           close_soon()
         end
@@ -609,6 +613,7 @@ function M.new_office(options)
       name = name,
       folders = options.pack_folders(),
       replaced_pieces = settings.pieces,
+      lua_pattern_problem = options.host.lua_pattern_problem,
     })
     if not pack or (previewing and pack.name ~= name) then
       local why = office_pack.describe_problem(problems[1])
@@ -638,7 +643,7 @@ function M.new_office(options)
     if before_opening then
       before_opening()
     end
-    local float = cover_module.open(area, OFFICE_COVER)
+    local float = cover.open(area, OFFICE_COVER)
     local screen = screen_module.new_screen(float.buffer)
     cards_module.define_groups()
     local open = {
@@ -719,7 +724,7 @@ function M.new_office(options)
   ---@param area aineo.layout.Area|nil the panes column now
   ---@return boolean
   local function cursor_is_in(area)
-    return area ~= nil and cover_module.area_holds(area, vim.api.nvim_get_current_win())
+    return area ~= nil and cover.area_holds(area, vim.api.nvim_get_current_win())
   end
 
   local countdown = countdown_module.new_countdown({

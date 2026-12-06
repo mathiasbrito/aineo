@@ -6,6 +6,7 @@ local fixture = dofile('tests/helpers/fixture.lua')
 local pack_files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
 local office_states = require('aineo.office_states')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The `aineo-office` folder holding the tiny pack, which maps seven states
 --- and one trigger.
@@ -16,7 +17,11 @@ local TINY_FOLDER =
 ---
 ---@return aineo.office_pack.Pack
 local function tiny_pack()
-  local pack = office_pack.load({ name = 'tiny', folders = { TINY_FOLDER } })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'tiny',
+    folders = { TINY_FOLDER },
+  })
   assert(pack, 'the tiny pack does not load')
   return pack
 end
@@ -105,7 +110,11 @@ T['the states a pack draws']['says a pack has no trigger when it has none, and l
     'small',
     { ['pack.lua'] = pack_files.pack_text({ author = '' }) }
   )
-  local pack = office_pack.load({ name = 'small', folders = { folder } })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+  })
 
   local lines = office_pack.describe_states(pack)
 
@@ -121,7 +130,11 @@ T['the states a pack draws']['tells a Lua pattern of a trigger as one, after the
       },
     }),
   })
-  local pack = office_pack.load({ name = 'small', folders = { folder } })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+  })
 
   local lines = office_pack.describe_states(pack)
 
@@ -139,7 +152,11 @@ local function lines_of_small_pack_with(changes)
     'small',
     { ['pack.lua'] = pack_files.pack_text(changes) }
   )
-  local pack = office_pack.load({ name = 'small', folders = { folder } })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+  })
   return office_pack.describe_states(pack)
 end
 

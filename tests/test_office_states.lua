@@ -2,6 +2,7 @@ local MiniTest = require('mini.test')
 
 local eq = MiniTest.expect.equality
 
+local office_host = dofile('tests/helpers/office_host.lua')
 local office_states = require('aineo.office_states')
 local office_signals = dofile('tests/helpers/office_signals.lua')
 local transcript = require('aineo.transcript')
@@ -93,7 +94,8 @@ end
 T['a tracker'] = MiniTest.new_set()
 
 T['a tracker']['has the main agent standing before it has taken a signal'] = function()
-  local tracker = office_states.new_tracker()
+  local tracker =
+    office_states.new_tracker({ lua_pattern_problem = office_host.host().lua_pattern_problem })
 
   eq(tracker.agents(0), { { id = 'main', state = 'standing', details = { tasks = {} } } })
 end
@@ -174,7 +176,8 @@ T['a tracker']['says since when an agent has been in its state'] = function()
 end
 
 T['a tracker']['refuses a signal heard at a time that is no number'] = function()
-  local tracker = office_states.new_tracker()
+  local tracker =
+    office_states.new_tracker({ lua_pattern_problem = office_host.host().lua_pattern_problem })
 
   MiniTest.expect.error(function()
     tracker.take({ agent = 'main', kind = 'thinking' }, '12')
@@ -182,7 +185,8 @@ T['a tracker']['refuses a signal heard at a time that is no number'] = function(
 end
 
 T['a tracker']['refuses a signal that names no agent'] = function()
-  local tracker = office_states.new_tracker()
+  local tracker =
+    office_states.new_tracker({ lua_pattern_problem = office_host.host().lua_pattern_problem })
 
   MiniTest.expect.error(function()
     tracker.take({ kind = 'thinking' }, 1)
@@ -191,7 +195,8 @@ end
 
 T['a tracker']['reads a recorded turn as a turn that ended, and left alone, as idle'] = function()
   local fake_transcript = dofile('tests/helpers/fake_transcript.lua')
-  local tracker = office_states.new_tracker()
+  local tracker =
+    office_states.new_tracker({ lua_pattern_problem = office_host.host().lua_pattern_problem })
   local second = 0
   for _, line in ipairs(fake_transcript.lines_of('turn-with-a-command-2.1.308.jsonl')) do
     for _, taken in ipairs(transcript.signals_of_line(line, 'main')) do

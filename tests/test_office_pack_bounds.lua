@@ -6,6 +6,7 @@ local bounded = dofile('tests/helpers/bounded.lua')
 local fixture = dofile('tests/helpers/fixture.lua')
 local office_pack = require('aineo.office_pack')
 local office_pack_files = dofile('tests/helpers/office_pack_files.lua')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- How long a run that must not hang may last, in milliseconds.
 local LIMIT_MS = 20000
@@ -42,7 +43,7 @@ local function source_that_draws(directory, row)
   return ([[
     local files = dofile('tests/helpers/office_pack_files.lua')
     local folder = files.write_pack(%q, 'small')
-    local pack = require('aineo.office_pack').load({
+    local pack = require('aineo.office_pack').load({ lua_pattern_problem = require('aineo.entry').office_host().lua_pattern_problem, 
       name = 'small',
       folders = { folder },
       state_names = { 'standing', 'working', 'resting', 'idle' },
@@ -71,7 +72,7 @@ T['a floor plan']['laid out whatever the bytes of its rows are does not hang'] =
   local source = ([[
     local files = dofile('tests/helpers/office_pack_files.lua')
     local folder = files.write_pack(%q, 'small')
-    local pack = require('aineo.office_pack').load({
+    local pack = require('aineo.office_pack').load({ lua_pattern_problem = require('aineo.entry').office_host().lua_pattern_problem, 
       name = 'small',
       folders = { folder },
       state_names = { 'standing', 'working', 'resting', 'idle' },
@@ -104,7 +105,7 @@ local function source_that_loads_art(directory, art_text)
   return ([[
     local files = dofile('tests/helpers/office_pack_files.lua')
     local folder = files.write_pack(%q, 'small', { ['art/probe.txt'] = %q })
-    local _, problems = require('aineo.office_pack').load({
+    local _, problems = require('aineo.office_pack').load({ lua_pattern_problem = require('aineo.entry').office_host().lua_pattern_problem, 
       name = 'small',
       folders = { folder },
       state_names = { 'standing', 'working', 'resting', 'idle' },
@@ -174,6 +175,7 @@ T['the files of a pack']['are read up to 2 MiB together, the rest told once and 
   local folder = pack_with_large_art(fixture.directory('bounds_budget'), 40)
 
   local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'small',
     folders = { folder },
     state_names = { 'standing', 'working', 'resting', 'idle' },
@@ -207,6 +209,7 @@ T['the files of a pack']['of a chain of packs are read up to 2 MiB together'] = 
   end
 
   local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'p5',
     folders = { folder },
     state_names = { 'standing', 'working', 'resting', 'idle' },
@@ -233,7 +236,7 @@ T['a picture']['of runs of a stretchable piece of 64 frames is drawn in a few mi
     local art = 'colours: A = ink, B = wood\nstretch: columns 2-2\n---\n' .. table.concat(frames, '---\n')
     local plan = ' ~~~~~~\n ######\n' .. (' BBBB..\n'):rep(30)
     local folder = files.write_pack(%q, 'small', { ['art/bar.txt'] = art, ['floor.txt'] = plan })
-    local pack = require('aineo.office_pack').load({
+    local pack = require('aineo.office_pack').load({ lua_pattern_problem = require('aineo.entry').office_host().lua_pattern_problem, 
       name = 'small',
       folders = { folder },
       state_names = { 'standing', 'working', 'resting', 'idle' },
@@ -264,6 +267,7 @@ T['loading a pack']['and drawing it, whatever bytes its files hold, ends without
     local files = dofile('tests/helpers/office_pack_files.lua')
     local office_pack = require('aineo.office_pack')
     local office_scene = require('aineo.office_scene')
+    local lua_pattern_problem = require('aineo.entry').office_host().lua_pattern_problem
     math.randomseed(20251023)
     local plan_pieces = { ' ', '.', '#', '~', '\n', 'D', 's', 'x', '\0', '\1', '\127', '\255', '%%', '(', '[', '\r' }
     local art_pieces = { 'colours: A = ink\n', '---\n', 'A', '.', '\n', ' ', ':', '\0', '\1', 'about', 'area screen: 0, 0, 1 x 1\n', 'stretch: columns 1-1\n', '\255', '\t' }
@@ -292,8 +296,8 @@ T['loading a pack']['and drawing it, whatever bytes its files hold, ends without
         ['art/extra.txt'] = pick(art_pieces, math.random(1, 40)),
       })
       local state = { 'standing', 'working', 'resting', 'idle' }
-      local ok, pack, problems = pcall(office_pack.load, { name = 'small', folders = { folder }, state_names = state })
-      local ok_check, checked = pcall(office_pack.check, { name = 'small', folders = { folder }, state_names = state })
+      local ok, pack, problems = pcall(office_pack.load, { name = 'small', folders = { folder }, state_names = state, lua_pattern_problem = lua_pattern_problem })
+      local ok_check, checked = pcall(office_pack.check, { name = 'small', folders = { folder }, state_names = state, lua_pattern_problem = lua_pattern_problem })
       if not ok or not ok_check then
         errors = errors + 1
         io.stderr:write(tostring(pack), tostring(checked), '\n')

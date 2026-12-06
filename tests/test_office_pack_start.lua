@@ -4,6 +4,7 @@ local eq = MiniTest.expect.equality
 
 local fixture = dofile('tests/helpers/fixture.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The `aineo-office` folder of the repository, which holds the default pack.
 local SHIPPED_FOLDER = vim.fn.fnamemodify('aineo-office', ':p'):gsub('/$', '')
@@ -112,11 +113,22 @@ T['starting a pack from the default']['gives the copy its own name, and no probl
   local into = own_folder()
   start('mine', into)
 
-  local pack, problems = office_pack.load({ name = 'mine', folders = { into } })
+  local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'mine',
+    folders = { into },
+  })
 
   eq(pack.name, 'mine')
   eq(problems, {})
-  eq(office_pack.check({ name = 'mine', folders = { into } }), {})
+  eq(
+    office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = 'mine',
+      folders = { into },
+    }),
+    {}
+  )
 end
 
 T['starting a pack from the default']['copies the art as it is'] = function()

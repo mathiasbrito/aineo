@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The states the tests' packs are checked against.
 local STATE_NAMES = { 'standing', 'working', 'resting', 'idle' }
@@ -26,8 +27,12 @@ end
 local function pack_problems(changes)
   local text = files.pack_text(changes):gsub('<NUL>', '\0'):gsub('<SOH>', '\1')
   local folder = files.write_pack(pack_root(), 'small', { ['pack.lua'] = text })
-  local problems =
-    office_pack.check({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local problems = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
   local told = {}
   for _, problem in ipairs(problems) do
     assert(problem.file == 'pack.lua', 'a problem in another file: ' .. problem.file)
@@ -600,6 +605,31 @@ local ACCEPTED_PATTERNS = {
   { 'x-' },
 }
 
+T['pack.lua']['refuses a Lua pattern the pattern check it is handed finds a problem with, in that check’s words'] = function()
+  local text = files.pack_text({
+    triggers = { { when = { command = { lua_pattern = '^make' } }, play = 'work' } },
+  })
+  local folder = files.write_pack(pack_root(), 'small', { ['pack.lua'] = text })
+
+  local problems = office_pack.check({
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+    lua_pattern_problem = function()
+      return 'the host refuses it'
+    end,
+  })
+
+  eq(
+    vim.tbl_map(function(problem)
+      return problem.message
+    end, problems),
+    {
+      'triggers[1].when.command.lua_pattern must be a Lua pattern Lua reads whole that repeats once at most: the host refuses it',
+    }
+  )
+end
+
 T['pack.lua']['accepts a Lua pattern of one repetition at most'] = MiniTest.new_set({
   parametrize = ACCEPTED_PATTERNS,
 })
@@ -664,8 +694,12 @@ T['pack.lua']['tells a problem of a step on the line of the step'] = function()
   }, '\n')
   local folder = files.write_pack(pack_root(), 'small', { ['pack.lua'] = text })
 
-  local problems =
-    office_pack.check({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local problems = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(#problems, 1)
   eq(problems[1].line, 17)
@@ -683,7 +717,12 @@ T['pack.lua']['fills in what an effect, a step and an activity leave out'] = fun
     }),
   })
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack.effects.busy_dots, {
     text = { '.' },
@@ -704,7 +743,12 @@ end
 T['pack.lua']['gives the colours of the office’s text as highlight groups when it names none'] = function()
   local folder = files.write_pack(pack_root(), 'small')
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack.text_colours, {
     name = 'Comment',
@@ -723,7 +767,12 @@ T['pack.lua']['gives the subagent the looks of the agent unless it gives its own
     }),
   })
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack.subagent.colours, { '#cba6f7' })
   eq(pack.subagent.poses, pack.agent.poses)
@@ -732,7 +781,12 @@ end
 T['pack.lua']['gives a pack that names no subagent an agent’s looks for it'] = function()
   local folder = files.write_pack(pack_root(), 'small')
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack.subagent, pack.agent)
 end
@@ -745,10 +799,18 @@ T['pack.lua']['gives a cat only to a pack that draws one, one by default'] = fun
     }),
   })
 
-  local pack_without =
-    office_pack.load({ name = 'small', folders = { without }, state_names = STATE_NAMES })
-  local pack_with =
-    office_pack.load({ name = 'small', folders = { with }, state_names = STATE_NAMES })
+  local pack_without = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { without },
+    state_names = STATE_NAMES,
+  })
+  local pack_with = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { with },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack_without.cat, nil)
   eq(pack_with.cat.how_many, 1)
@@ -761,7 +823,12 @@ T['pack.lua']['gives the things of the pack'] = function()
     }),
   })
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack.things, { mess = { piece = 'person', upsets_agents_within = 4 } })
 end
@@ -775,7 +842,12 @@ T['pack.lua']['gives the triggers of the pack in the order they are written'] = 
     ['pack.lua'] = files.pack_text({ triggers = triggers }),
   })
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack.triggers, triggers)
 end

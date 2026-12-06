@@ -1,22 +1,27 @@
 --- The office of each tab, in the composition root: makes a tab's office as
 --- the tab's layout opens, so that it counts the user's idleness from then on,
---- hands it what it is not to reach for — the layout's panes column, the folders
---- packs are in, the clock, the settings and the transcript of the tab's
+--- hands it what it is not to reach for — the host (`aineo.entry.office_host`),
+--- the layout's panes column, the settings and the transcript of the tab's
 --- session — and shows it when asked. It keeps the transcript path the tab's
 --- `SessionStart` hooks name, tells the office the tab's permission waits,
 --- the reports its Report took, each change of the session the tab shows or
 --- of that session's transcript, and the end and the start of the session
 --- the tab shows, and lets it go when the tab closes.
 ---
---- Loading it loads no other home: `aineo.office` is required when an office
---- is first made.
+--- The office is a plugin of its own, found through its entry module
+--- (`aineo.entry.office_locator`) when an office is first made. When it is
+--- not installed, a tab has no office: what the tab tells it is dropped
+--- without a word, and showing, resetting or previewing it tells the user why
+--- in one line.
 
+local office_host = require('aineo.entry.office_host')
+local office_locator = require('aineo.entry.office_locator')
 local places = require('aineo.entry.places')
 local settings = require('aineo.entry.settings')
 
 local M = {}
 
---- The office of each tab that has asked for one, by the tab.
+--- The office of each tab that has one, by the tab.
 ---@type table<aineo.entry.Tab, aineo.office.Office>
 local offices = setmetatable({}, { __mode = 'k' })
 
@@ -126,7 +131,8 @@ end
 --- The settings of the office, `office.*` of aineo's configuration
 --- (`aineo.entry.settings`), read each time the office is asked for, with
 --- `office.pack` replaced by the pack `M.use_pack()` chose, if it did. Raises
---- the error naming the setting that is wrong.
+--- the error naming the setting that is wrong. Asked only while the office is
+--- installed, which gives them.
 ---
 ---@return aineo.office.Settings
 function M.settings()
@@ -169,46 +175,48 @@ function M.chosen_pack_name()
   return type(pack) == 'table' and pack[1] or pack
 end
 
---- The folders packs are in: the `aineo-office` folders of 'runtimepath'.
----
----@return string[]
-function M.pack_folders()
-  return vim.api.nvim_get_runtime_file('aineo-office', true)
-end
-
---- A whole number from 1 to `count`, picked at random.
----
----@param count integer
----@return integer
-local function random_pick(count)
-  return math.random(count)
-end
-
---- The office of `tab`, made the first time.
+--- The office of `tab`, made the first time from the office's entry module
+--- `find` gives; `nil` when it gives none.
 ---
 ---@param tab aineo.entry.Tab
----@return aineo.office.Office
-local function office_of(tab)
+---@param find fun(): table|nil the locator's `find()`, which says nothing, or `find_or_tell()`, which tells the user why there is no office (`aineo.entry.office_locator`)
+---@return aineo.office.Office|nil
+local function office_found_by(tab, find)
   if not offices[tab] then
-    offices[tab] = require('aineo.office').new_office({
-      right_side = tab.homes.layout.right_column_area,
-      pack_folders = M.pack_folders,
-      clock = function()
-        return vim.uv.hrtime() / 1e9
-      end,
-      settings = M.settings,
-      transcript = function()
-        return transcript_of(tab), began_following_at[tab]
-      end,
-      random = random_pick,
-      report_tool = require('aineo.mcp').report_tool_name(),
-    })
+    local office = find()
+    offices[tab] = office
+      and office.new_office(office_host.host(), {
+        right_side = tab.homes.layout.right_column_area,
+        settings = M.settings,
+        transcript = function()
+          return transcript_of(tab), began_following_at[tab]
+        end,
+      })
   end
   return offices[tab]
 end
 
---- Makes the office of `tab`, if it has none, which counts the user's
---- idleness from then on: called as the tab's layout opens in a tab page.
+--- The office of `tab`, made the first time; `nil`, without a word, when the
+--- office is not installed or cannot be used.
+---
+---@param tab aineo.entry.Tab
+---@return aineo.office.Office|nil
+local function office_of(tab)
+  return office_found_by(tab, office_locator.find)
+end
+
+--- The office of `tab`, made the first time; when the office is not installed
+--- or cannot be used, the user is told why in one line and `nil` is returned.
+---
+---@param tab aineo.entry.Tab
+---@return aineo.office.Office|nil
+local function office_or_tell(tab)
+  return office_found_by(tab, office_locator.find_or_tell)
+end
+
+--- Makes the office of `tab`, if it has none and the office is installed,
+--- which counts the user's idleness from then on: called as the tab's layout
+--- opens in a tab page.
 ---
 ---@param tab aineo.entry.Tab
 function M.watch(tab)
@@ -228,29 +236,40 @@ function M.let_go(tab)
   end
 end
 
---- Shows the office of `tab` over the panes column of its layout.
+--- Shows the office of `tab` over the panes column of its layout; tells the
+--- user why, in one line, when the office is not installed.
 ---
 ---@param tab aineo.entry.Tab
 function M.show(tab)
-  local office = office_of(tab)
-  office.show_now()
+  local office = office_or_tell(tab)
+  if office then
+    office.show_now()
+  end
 end
 
 --- Shows the office of `tab` over the panes column of its layout as if its
---- session began now: every agent forgotten, the main agent walking in.
+--- session began now: every agent forgotten, the main agent walking in;
+--- tells the user why, in one line, when the office is not installed.
 ---
 ---@param tab aineo.entry.Tab
 function M.reset(tab)
-  office_of(tab).reset()
+  local office = office_or_tell(tab)
+  if office then
+    office.reset()
+  end
 end
 
 --- Previews the pack `name`, or the one the settings name, in the office of
---- `tab`, over the panes column of its layout.
+--- `tab`, over the panes column of its layout; tells the user why, in one
+--- line, when the office is not installed.
 ---
 ---@param tab aineo.entry.Tab
 ---@param name? string
 function M.preview(tab, name)
-  office_of(tab).preview(name)
+  local office = office_or_tell(tab)
+  if office then
+    office.preview(name)
+  end
 end
 
 --- Tells the office `tab` has, if it has one, that the agent `agent_id` of

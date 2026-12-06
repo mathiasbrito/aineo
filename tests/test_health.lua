@@ -66,7 +66,7 @@ local EDITOR_STATE = [[(function()
   }
 end)()]]
 
-T['the check']['starts nothing, maps nothing and loads only the configuration, the Claude session, the file finder, the shell home, the office’s packs and states and the test layout'] = function()
+T['the check']['starts nothing, maps nothing and loads only the configuration, the Claude session, the composition root’s body, the file finder, the shell home, the office’s entry module, packs and states and the test layout'] = function()
   start_with({ autostart = false })
   local before = child.lua_get(EDITOR_STATE)
 
@@ -78,10 +78,12 @@ T['the check']['starts nothing, maps nothing and loads only the configuration, t
       modules = {
         'aineo.claude',
         'aineo.config',
+        'aineo.entry',
         'aineo.find',
         'aineo.health',
         'aineo.keys',
         'aineo.office_pack',
+        'aineo.office_plugin',
         'aineo.office_states',
         'aineo.shell',
         'aineo.test_layout',
@@ -2197,6 +2199,29 @@ local function start_with_packs(settings, more_files)
     vim.list_extend(settings_arguments(settings), { '--cmd', 'set runtimepath+=' .. root })
   )
   return folder
+end
+
+T['the office']['says, apart, that the office is installed and the version of the office API it speaks'] = function()
+  start_with({ autostart = false })
+
+  local report = health.report(child)
+
+  eq(health.section(report, 'Office plugin'), {
+    '- ✅ OK aineo-office is installed, and speaks version 1 of the office API',
+  })
+end
+
+T['the office']['says, apart, in one line why an office of another version cannot be used'] = function()
+  start_with({ autostart = false })
+  child.lua([[package.preload['aineo.office_plugin'] = function()
+    return { api_version = 2 }
+  end]])
+
+  local report = health.report(child)
+
+  eq(health.section(report, 'Office plugin'), {
+    '- ❌ ERROR aineo-office speaks version 2 of the office API, and this aineo speaks version 1: update the one that is older: :help |aineo-office|',
+  })
 end
 
 T['the office']["is fine when 'termguicolors' is on, and says when it shows by itself"] = function()

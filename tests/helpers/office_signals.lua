@@ -8,6 +8,7 @@
 --- time says the pause itself with `hear_after()` and asks with
 --- `state_after()`.
 
+local office_host = dofile('tests/helpers/office_host.lua')
 local office_states = require('aineo.office_states')
 
 local M = {}
@@ -33,12 +34,15 @@ M.SETTLE = 1.3
 ---@field started fun(call: string, tool: string, input?: table) the main agent starts the tool call `call`
 ---@field finished fun(call: string, failed?: boolean) the main agent's tool call `call` finishes
 
---- A story told to a new tracker made with `options`.
+--- A story told to a new tracker made with `options`, and the check of a Lua
+--- pattern of the host aineo hands the office unless they give one.
 ---
 ---@param options? table the options of `office_states.new_tracker()`
 ---@return aineo.tests.Story story
 function M.tell(options)
-  local tracker = office_states.new_tracker(options or {})
+  local tracker = office_states.new_tracker(vim.tbl_extend('keep', options or {}, {
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+  }))
   local clock = 0
   local story = {}
 

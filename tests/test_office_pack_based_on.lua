@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The states the tests' packs are checked against.
 local STATE_NAMES = { 'standing', 'working', 'resting', 'idle' }
@@ -49,7 +50,12 @@ end
 ---@return aineo.office_pack.Pack|nil pack
 ---@return aineo.office_pack.Problem[] problems
 local function load_pack(name, folder)
-  return office_pack.load({ name = name, folders = { folder }, state_names = STATE_NAMES })
+  return office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = name,
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 end
 
 --- The problems as `{ pack, file, line, message }`.
@@ -478,6 +484,7 @@ T['pieces of the user’s own']['replace the pieces of their names'] = function(
   vim.fn.writefile({ 'colours: A = wood', '---', 'AAA' }, replacement)
 
   local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'child',
     folders = { folder },
     state_names = STATE_NAMES,
@@ -494,6 +501,7 @@ T['pieces of the user’s own']['keep the piece of the pack when they have a pro
   vim.fn.writefile({ 'colours: A = wood', '---', 'AAA', 'AA' }, replacement)
 
   local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'child',
     folders = { folder },
     state_names = STATE_NAMES,
@@ -514,6 +522,7 @@ T['pieces of the user’s own']['are named with ~ for the user’s home'] = func
   vim.env.HOME = home
 
   local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'child',
     folders = { folder },
     state_names = STATE_NAMES,
@@ -530,6 +539,7 @@ T['pieces of the user’s own']['tell a file that is missing'] = function()
   local replacement = vim.fs.joinpath(vim.fs.dirname(folder), 'absent.txt')
 
   local _, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'child',
     folders = { folder },
     state_names = STATE_NAMES,

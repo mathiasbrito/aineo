@@ -1,6 +1,7 @@
 local MiniTest = require('mini.test')
 
 local default = dofile('tests/helpers/office_default.lua')
+local office_host = dofile('tests/helpers/office_host.lua')
 local office_states = require('aineo.office_states')
 
 local eq = MiniTest.expect.equality
@@ -115,7 +116,10 @@ local function spots_of_subagent(pack_name, size, story, moments)
   local pack = pack_with_the_mouse_in_its_hole(pack_name)
   local spots = default.spots(pack, size[1], size[2] - LIST_ROWS)
   local stage = default.stage(pack, size[1], size[2])
-  local tracker = office_states.new_tracker({ commands = COMMANDS })
+  local tracker = office_states.new_tracker({
+    commands = COMMANDS,
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+  })
   local found, next_signal, frame = {}, 1, 0
   for _, moment in ipairs(moments) do
     while frame * FRAME_SECONDS <= moment do

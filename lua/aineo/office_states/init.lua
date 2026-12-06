@@ -1,7 +1,7 @@
 --- What each agent of the office is doing, as a state of a published
 --- vocabulary, `require('aineo.office_states')`. Pure: it is given signals, the
---- time, the classes of commands and the pack's triggers, and reads nothing
---- else.
+--- time, the classes of commands, the pack's triggers and the check of a Lua
+--- pattern, and reads nothing else.
 ---
 --- `vocabulary()` lists the four parents and the 24 states with what each
 --- falls back to, and `fallback_chain()` follows those fallbacks;

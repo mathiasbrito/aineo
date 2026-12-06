@@ -196,12 +196,7 @@ local HEARS = {
     record.started_calls = record.started_calls + 1
     record.open_calls[id] = {
       state = state,
-      activity = triggers.activity_of_call(
-        signal,
-        kind_of_agent(record),
-        hearing.settings.triggers or {},
-        hearing.settings.trigger_budget
-      ),
+      activity = triggers.activity_of_call(signal, kind_of_agent(record), hearing.settings),
       clue = clues.of_call(signal.tool, signal.input or {}),
       created_task = created_task,
       order = record.started_calls,
