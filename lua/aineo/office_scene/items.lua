@@ -15,6 +15,9 @@ M.RANK = { on_the_floor = 0, seated = 1, piece = 2, standing = 3 }
 ---@field things aineo.office_scene.LyingThing[] what lies on the floor
 ---@field agents aineo.office_states.Agent[] every agent, whether it has a position on the plan or not
 ---@field places table<string, integer> the place of every agent, by its id
+---@field desks table<string, integer> the desk of every agent that has one, by its id
+---@field waiting_for_desks integer how many subagents wait for a desk, having none
+---@field names table<string, string> the first name of every subagent, by its id (`agent_names.names_of()`)
 ---@field activities_played table<string, table> the activity each agent plays now, by its id
 ---@field state_labels table<string, string> what the status list says of each state, in words
 ---@field width integer cells

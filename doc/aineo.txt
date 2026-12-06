@@ -6546,11 +6546,27 @@ AineoOfficeCardMore     the line `+N more`, linked to `Comment`
 
 From 24 rows tall, the last five rows of the office are its status list: a
 rule, then a line for each agent, up to four, with a dot in the agent's
-colour, its name and what it is doing (the activity's `label`, or the
-state's own words), each cut to the cells it has, a character that is not one
-cell wide shown as `?`; when there are more agents than lines, the last line
-counts the rest. The floor plan is cut to the rows above, and nothing but the
-list is painted on its rows.
+colour, its name (|aineo-office-names|) and what it is doing (the activity's
+`label`, or the state's own words), each cut to the cells it has, a character
+that is not one cell wide shown as `?`; when there are more agents than
+lines, the last line counts the rest. The floor plan is cut to the rows
+above, and nothing but the list is painted on its rows.
+
+                                                          *aineo-office-names*
+Names ~
+The main agent goes by `main`. Each subagent goes by a first name the office
+makes up, from a list of sixty plain first names, and by its type, as its
+meta file names it (`agentType`): `Jack · ui-expert`. The name is picked from
+the subagent's id, so it is the same each time the office shows the subagent,
+and no two subagents in the office share one: a subagent whose id picks a
+name another has takes the next free one, and keeps its name while it stays.
+Until the meta file names a type, the subagent goes by its first name alone,
+and gains the type when the file names one. A name plate and the status list
+show the name cut to the cells they have: the type is cut first, and when not
+a letter of it fits, the first name shows alone. Nothing else of the meta
+file, and nothing of the transcript, goes into a name. Where each agent sits,
+and what happens when the office is too small for a desk each, is in
+|aineo-office-desks|.
 
 What a pack can ask of a frame is bounded. A plan places at most 2000 pieces,
 and the pieces together paint at most sixteen times the pixels of the plan's
@@ -6874,7 +6890,7 @@ Area	aineo draws there ~
 `query`	a web search's query, or the host of an address it fetches
 `hand`	the prop (`holding`) of a pose, at the first layer of the pose that
 	has the area
-`name`	the name of the agent whose desk it is
+`name`	the name of the agent whose desk it is (|aineo-office-names|)
 `plan`	the session's tasks, a row each
 `time`, `date`	the time and the date
 `sky`	the sky of the hour (|aineo-office-live|)
@@ -7181,22 +7197,37 @@ Every spot must be walkable to from the door (|aineo-office-check|).
                                                          *aineo-office-desks*
 Desks ~
 A spot called `desk` is the agent's own. An agent has a place from its arrival
-to its leaving, the lowest number no other agent has, and its desk, its
-monitor and its colour go by it: the agent with the first place has the first
-desk, the first monitor and the first colour. Its monitor is the piece with a
-`screen` area nearest to its `desk` spot, and shows the `screen` of the pose
-it takes (|aineo-office-characters|). A plan without `desk` spots gives the
-n-th piece with a `screen` area to the agent with the n-th place, and the n-th
-piece that shows names (|aineo-office-live|) its name plate.
+to its leaving, the lowest number no other agent has, and its colour goes by
+it. It has a desk too, as the office deals them out: the agents are seated in
+the order they came in, each at the lowest desk no agent has, and its monitor
+and its name plate go with its desk. Its monitor is the piece with a `screen`
+area nearest to its `desk` spot, and shows the `screen` of the pose it takes
+(|aineo-office-characters|). A plan without `desk` spots gives every agent a
+desk of its own number, the n-th piece with a `screen` area to the agent with
+the n-th, and the n-th piece that shows names (|aineo-office-live|) its name
+plate.
 
-An agent whose place has no desk in the plan (more agents than the plan has
-desks, as in a small window) works at the nearest desk no agent owns (an empty
-desk), else at the desk of an agent that is idle and away from it, and, with
-neither, waits as for a spot that other agents have. When the owner of the
-desk it works at comes back, it steps off, to another such desk or else to a
-spot `beside_desk`, where it stands, and the owner sits. Two agents never
-stand on one desk. A cat, which has no place, has no desk, and sits at one
-only by `an_empty_desk` or `an_idle_agents_desk`.
+The desks an agent can have are those the plan shows at the office's size.
+When the office is resized, an agent whose desk is still there keeps it, so
+agents that all still fit never change places, and an agent whose desk is
+gone moves to a free desk that is left, walking there or appearing at it.
+When more subagents run than the office shows desks, as in a small window,
+those left without one sit at no desk: they stay on the floor and in the
+status list, do what their state asks away from the desks, and wait where
+they stand while it asks for a desk. `+N more`, in the colour of names,
+counts them at the right edge of the last row of the plan, when the width
+holds it and none of its cells is wall or has a character on it. The next to
+wait takes the first desk that frees up, as an agent leaves or the office
+grows, and walks to it.
+
+The main agent with no desk (it came in after the subagents took them all)
+works at the nearest desk no agent owns (an empty desk), else at the desk of
+an agent that is idle and away from it, and, with neither, waits as for a
+spot that other agents have. When the owner of the desk it works at comes
+back, it steps off, to another such desk or else to a spot `beside_desk`,
+where it stands, and the owner sits. Two agents never stand on one desk. A
+cat, which has no place, has no desk, and sits at one only by `an_empty_desk`
+or `an_idle_agents_desk`.
 
                                                     *aineo-office-random-life*
 Random life, and games ~

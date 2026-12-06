@@ -22,8 +22,17 @@
 --- what its state asks for, and a new state waits until it goes back.
 ---
 --- An agent has a place among the agents from the moment it arrives to the
---- moment it leaves: the lowest number no other agent has. Its colour, its
---- desk and its monitor go by its place.
+--- moment it leaves: the lowest number no other agent has. Its colour goes by
+--- its place.
+---
+--- Where the plan has desks, each agent has one of those the layout has, as
+--- `seating.lua` deals them out in the order the agents arrived, whenever the
+--- agents or the layout change: its monitor and its name plate go by its
+--- desk, and an agent at a step at its desk that is given another goes to it.
+--- A subagent left without a desk sits at none, and waits for one where it
+--- stands; the main agent with none works at a desk no agent has, else at an
+--- idle agent's (`named_spots.lua`). Where the plan has no desk, every agent
+--- has a desk of its own number.
 
 local durations = require('aineo.office_scene.durations')
 local encounters = require('aineo.office_scene.encounters')
@@ -37,6 +46,7 @@ local random_life = require('aineo.office_scene.random_life')
 local reactions = require('aineo.office_scene.reactions')
 local relocation = require('aineo.office_scene.relocation')
 local roles = require('aineo.office_scene.roles')
+local seating = require('aineo.office_scene.seating')
 local spots = require('aineo.office_scene.spots')
 local things = require('aineo.office_scene.things')
 local walking = require('aineo.office_scene.walking')
@@ -71,6 +81,8 @@ local WANTED, RANDOM, INTERLUDE = performers.WANTED, performers.RANDOM, performe
 ---@field things fun(): aineo.office_scene.LyingThing[] what lies on the floor, the oldest first
 ---@field activities_played fun(): table<string, table> the activity each agent plays now, by its id; none for an agent that has taken fright, which is still about what its state asks for
 ---@field places fun(): table<string, integer> the place of every agent the director knows, by its id
+---@field desks fun(): table<string, integer> the desk of every agent that has one, by its id
+---@field waiting_for_desks fun(): integer how many subagents wait for a desk, having none
 ---@field use_layout fun(layout: aineo.office_scene.FloorLayout) goes on in a new layout of the same plan: each agent keeps its activity and its step, at the spot of the same name and number, the agents taken in the order they were given so that a random source draws for them in that order
 
 ---@class aineo.office_scene.DirectorContext
@@ -617,6 +629,56 @@ local function bring_animal_up_to(context, animal, now)
   end
 end
 
+--- Whether the performer is a subagent with no desk, which waits for one.
+---
+---@param performer aineo.office_scene.Performer
+---@return boolean
+local function waits_for_a_desk(performer)
+  return performer.desk == nil and roles.kind_of(performer) == 'subagent'
+end
+
+--- Whether the floor plan of `pack` has desks, which seat the agents apart.
+---
+---@param pack aineo.office_pack.Pack
+---@return boolean
+local function plan_has_desks(pack)
+  return vim.iter(pairs(pack.floor.legend)):any(function(_, entry)
+    return entry.spot == named_spots.OWN_DESK
+  end)
+end
+
+--- Deals the desks of the layout out to the agents (`seating.seat()`).
+---
+---@param context aineo.office_scene.DirectorContext
+---@return aineo.office_scene.Performer[] given_another the agents whose desk changed, a desk given to one that had none among them
+local function seat_agents(context)
+  local desks = plan_has_desks(context.pack) and #(context.layout.spots[named_spots.OWN_DESK] or {})
+    or nil
+  local seated = seating.seat(context.agents, desks)
+  local given_another = {}
+  for _, performer in ipairs(context.agents) do
+    if seated[performer.id] ~= performer.desk then
+      performer.desk = seated[performer.id]
+      table.insert(given_another, performer)
+    end
+  end
+  return given_another
+end
+
+--- Has each of `moved` that is on the floor at a step at its desk begin
+--- the step again, so that it goes to the desk it has now.
+---
+---@param context aineo.office_scene.DirectorContext
+---@param moved aineo.office_scene.Performer[]
+local function send_to_their_desks(context, moved)
+  for _, performer in ipairs(moved) do
+    local step = performer.activity and performer.activity.steps[performer.step_index]
+    if performer.column and step and step.at == named_spots.OWN_DESK then
+      begin_step(context, performer, performer.step_index, performer.clock)
+    end
+  end
+end
+
 --- A director of the agents of `pack`'s office, laid out as `layout`.
 ---
 ---@param pack aineo.office_pack.Pack
@@ -662,6 +724,7 @@ function M.new_director(pack, layout, random)
       present[agent.id] = true
       table.insert(context.agents, performer)
     end
+    send_to_their_desks(context, seat_agents(context))
     if not animals_arrived then
       context.animals = performers.new_animals(context, now)
       for _, animal in ipairs(context.animals) do
@@ -744,11 +807,27 @@ function M.new_director(pack, layout, random)
     return places
   end
 
+  function director.desks()
+    local desks = {}
+    for id, performer in pairs(known) do
+      desks[id] = performer.desk
+    end
+    return desks
+  end
+
+  function director.waiting_for_desks()
+    return #vim.tbl_filter(waits_for_a_desk, context.agents)
+  end
+
   function director.use_layout(new_layout)
     context.layout = new_layout
     context.taken = {}
+    local given_another = seat_agents(context)
     for _, performer in ipairs(context.agents) do
       relocation.move_into_layout(context, performer)
+      if vim.list_contains(given_another, performer) then
+        send_to_their_desks(context, { performer })
+      end
       resume_step(context, performer)
     end
     for _, animal in ipairs(context.animals) do

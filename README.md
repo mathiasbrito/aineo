@@ -886,7 +886,11 @@ in the foot of the wall: it peeks out now and then and, every few minutes,
 ventures onto the floor; the cat chases it back in, and the agents near it run
 from it, even at work, and go back once it is home, the status list saying what
 they really do all the while. A subagent stays at its
-desk until it finishes, shown waiting while it says nothing. `\O` or `:Aineo office` shows it at once, and the
+desk until it finishes, shown waiting while it says nothing; its name plate
+gives it a made-up first name and its agent type, such as `Jack · ui-expert`.
+When the office is too small for a desk each, the agents that do not fit wait
+for one away from the desks, counted as `+N more`, and take a desk as one
+frees up. `\O` or `:Aineo office` shows it at once, and the
 cursor entering the panes column closes it. A report that comes in shows as a
 card in its corner.
 

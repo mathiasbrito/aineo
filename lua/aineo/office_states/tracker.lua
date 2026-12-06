@@ -31,6 +31,7 @@ local M = {}
 ---@field since? number when the agent came into its state, on the caller's clock; none for an agent that has been in it since the tracker was made
 ---@field details aineo.office_states.AgentDetails what the agent knows of the world it works in, which the pieces of the office show
 ---@field after_call? string while the agent thinks right after a call, the state of that call; none otherwise
+---@field agent_type? string the type of agent a subagent is, as Claude Code names it (`agent_type` of its `subagent_started` or `subagent_typed` signal); none until a signal names it, and none for the main agent
 
 --- What the tracker keeps of a subagent that walked out quiet, or that it
 --- left out as quiet, until a line of it is heard.
@@ -133,6 +134,10 @@ end
 --- next signal heard of it as it happens. Subagents that wait are in the
 --- office, and the main agent waits for them as for any that runs.
 ---
+--- A subagent's type is the one the last signal that names one gave
+--- (`agent_type`, on `subagent_started` or `subagent_typed`); naming it
+--- changes nothing else of the subagent.
+---
 ---@param options? aineo.office_states.TrackerOptions
 ---@return aineo.office_states.Tracker tracker
 function M.new_tracker(options)
@@ -157,9 +162,11 @@ function M.new_tracker(options)
   local gone
   ---@type table<string, aineo.office_states.Rest> the subagents left out for being quiet, until a line of theirs is heard
   local resting
+  ---@type table<string, string> the type of each subagent a signal named one for, by its id
+  local agent_types
 
   local function start_over()
-    records, by_id, gone, resting = {}, {}, {}, {}
+    records, by_id, gone, resting, agent_types = {}, {}, {}, {}, {}
   end
 
   --- How many seconds before now, on the wall, the replayed `signal` says its
@@ -433,6 +440,9 @@ function M.new_tracker(options)
         let_hear(signal, now)
         return
       end
+      if signal.agent_type then
+        agent_types[signal.agent] = signal.agent_type
+      end
       forget_agents_that_left(now)
       if gone[signal.agent] or not record_module.hears(signal.kind) then
         return
@@ -463,6 +473,7 @@ function M.new_tracker(options)
             since = since,
             details = details.of(record),
             after_call = after_call(record, shown, now),
+            agent_type = agent_types[record.id],
           })
         end
       end

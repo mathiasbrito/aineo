@@ -112,11 +112,45 @@ local function plates_of_two_desks(agents, plate_width)
   return (stage.picture().rows[1].text:gsub('▀', ' '))
 end
 
+--- The text of the first row of a picture of two desks seventeen cells
+--- apart, in a row of thirty-four, each as wide as its plate, `plate_width`
+--- cells, whose plates show names, the agents `agents` sitting nowhere, a
+--- cell with no text read as a space.
+---
+---@param agents aineo.office_states.Agent[]
+---@param plate_width integer at most 17
+---@return string
+local function plates_of_wide_desks(agents, plate_width)
+  local wood = ('W'):rep(plate_width)
+  local pack = scene.people_pack(
+    '# plan\n \n P................P................\n',
+    { P = { piece = 'plate', shows = 'name' } },
+    nil,
+    {
+      ['art/plate.txt'] = ('colours: W = brown\nanchor: 0, 1\narea name: 0, 0, %d x 2\n---\n%s\n%s\n'):format(
+        plate_width,
+        wood,
+        wood
+      ),
+    }
+  )
+  local stage = scene.stage_of(pack, 34, 2)
+  stage.advance(agents, 0)
+  return (stage.picture().rows[1].text:gsub('▀', ' '))
+end
+
 T['a piece that shows names']['writes the name of the agent with the first place on the first plate and the second place’s on the second'] = function()
   eq(
     vim.fn.strcharpart(plates_of_two_desks(scene.agents_in('working', 'working'), 6), 0, 14),
-    'main    agent2'
+    'main    Diego '
   )
+end
+
+T['a piece that shows names']['writes a subagent’s first name and its type'] = function()
+  local subagent = { id = 'agent2', state = 'working', agent_type = 'ui-expert' }
+  local plates = plates_of_wide_desks({ { id = 'main', state = 'working' }, subagent }, 16)
+
+  eq(vim.fn.strcharpart(plates, 17, 16), 'Diego · ui-exper')
 end
 
 T['a piece that shows names']['writes the name in the colour the pack gives to names'] = function()
@@ -137,10 +171,17 @@ T['a piece that shows names']['writes the name in the colour the pack gives to n
   eq(picture.looks[written.group].foreground, '#aaaaaa')
 end
 
+T['a piece that shows names']['writes a subagent’s first name alone on a plate too narrow for a letter of its type'] = function()
+  local subagent = { id = 'agent2', state = 'working', agent_type = 'ui-expert' }
+  local plates = plates_of_wide_desks({ { id = 'main', state = 'working' }, subagent }, 8)
+
+  eq(vim.fn.strcharpart(plates, 17, 8), 'Diego   ')
+end
+
 T['a piece that shows names']['writes no more of a name than the plate holds'] = function()
   eq(
     vim.fn.strcharpart(plates_of_two_desks(scene.agents_in('working', 'working'), 3), 0, 14),
-    'mai     age   '
+    'mai     Die   '
   )
 end
 
@@ -164,7 +205,7 @@ T['a piece that shows names']['leaves blank the plate of a desk the width cut of
 
   eq(
     (vim.fn.strcharpart(stage.picture().rows[1].text, 0, 18):gsub('▀', ' ')),
-    'main    agent2    '
+    'main    Diego     '
   )
 end
 

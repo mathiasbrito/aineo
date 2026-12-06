@@ -95,6 +95,38 @@ T['a session']['that starts has the main agent walk in for its whole arrival tho
   eq(story.state_after(4.5), 'getting_a_task')
 end
 
+--- The type of each agent `story` lists `seconds` after its last signal, by
+--- its id; none for an agent of no known type.
+---
+---@param story aineo.tests.Story
+---@param seconds number
+---@return table<string, string>
+local function types_after(story, seconds)
+  local types = {}
+  for _, agent in ipairs(story.agents_after(seconds)) do
+    types[agent.id] = agent.agent_type
+  end
+  return types
+end
+
+T['a subagent']['is of the type its arrival names'] = function()
+  local story = office_signals.tell()
+
+  story.hear('subagent_started', { agent = 'a1', agent_type = 'ui-expert' })
+
+  eq(types_after(story, 1), { a1 = 'ui-expert' })
+end
+
+T['a subagent']['is given its type by a later signal, and goes on arriving'] = function()
+  local story = office_signals.tell()
+  story.hear('subagent_started', { agent = 'a1' })
+
+  story.hear_after(0.5, 'subagent_typed', { agent = 'a1', agent_type = 'ui-expert' })
+
+  eq(types_after(story, 0.1), { a1 = 'ui-expert' })
+  eq(story.state('a1'), 'arriving')
+end
+
 T['a subagent']['is done when it finishes, then leaves, then is gone'] = function()
   local story = office_signals.tell()
   story.hear('subagent_started', { agent = 'a1' })

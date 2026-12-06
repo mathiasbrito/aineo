@@ -29,11 +29,12 @@ M.MAIN_AGENT = 'main'
 --- What `signals_of_line()` says of a line that is not JSON.
 M.NOT_JSON = 'not JSON'
 
----@alias aineo.transcript.SignalKind 'prompt'|'thinking'|'tool_started'|'tool_finished'|'turn_ended'|'interrupted'|'compacted'|'background_done'|'session_continued'|'subagent_started'|'subagent_finished'
+---@alias aineo.transcript.SignalKind 'prompt'|'thinking'|'tool_started'|'tool_finished'|'turn_ended'|'interrupted'|'compacted'|'background_done'|'session_continued'|'subagent_started'|'subagent_typed'|'subagent_finished'
 
 --- What an agent did, in plain words. The lines of a transcript give every kind
---- but `subagent_started` and `subagent_finished`, which the follower gives
---- when a subagent's transcript appears and when its meta file says it is over.
+--- but `subagent_started`, `subagent_typed` and `subagent_finished`, which the
+--- follower gives when a subagent's transcript appears, when its meta file
+--- names its type after that, and when its meta file says it is over.
 ---@class aineo.transcript.Signal
 ---@field agent string 'main', or a subagent's id
 ---@field kind aineo.transcript.SignalKind
@@ -41,6 +42,7 @@ M.NOT_JSON = 'not JSON'
 ---@field input? table the tool's input, for `tool_started`
 ---@field call? string the tool call's id, for `tool_started` and `tool_finished`; for `subagent_started`, the id of the call of the session's agent that started the subagent, when its meta file names it
 ---@field written_at? number seconds since 1970 when the subagent's transcript was last written, for `subagent_started`
+---@field agent_type? string the type of agent the subagent is, as its meta file names it (`agentType`), for `subagent_started` when the file names one and for `subagent_typed`
 ---@field session? string the id of the session Claude Code goes on in, for `session_continued`
 ---@field failed? boolean whether the tool's result was an error, for `tool_finished`
 ---@field at? number seconds since 1970 of the line the signal came from, when the line is stamped
