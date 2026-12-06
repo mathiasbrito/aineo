@@ -390,6 +390,20 @@ T['a subagent that arrives without a meta file yet']['is given its type once its
   )
 end
 
+T['a subagent that arrives without a meta file yet']['is given its type once, however often its meta file is written again'] = function()
+  local session = new_session()
+  follow(session)
+  fake_transcript.append(agent_file(session, SUBAGENT), RECORDED_SUBAGENT)
+  wait_for_signals(session, SUBAGENT, #ARRIVAL_KINDS)
+  write_meta(session, SUBAGENT, { agentType = 'ui-expert' })
+  wait_for_kind(session, 'subagent_typed')
+
+  write_meta(session, SUBAGENT, { agentType = 'ui-expert', description = 'again' })
+  vim.wait(QUIET_MS)
+
+  eq(#signals_of_kind(session.signals, 'subagent_typed'), 1)
+end
+
 T['a subagent that arrives without a meta file yet']['is taken to run when its meta is not JSON'] = function()
   local session = new_session()
   follow(session)
