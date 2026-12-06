@@ -54,6 +54,25 @@ T['the office locator']['says in one line why an office that is installed cannot
   })
 end
 
+T['the office locator']['says why an office that is installed cannot be loaded each time it is looked for'] = function()
+  child.lua([[package.preload['aineo.office_plugin'] = function()
+    error('the office is broken', 0)
+  end]])
+  child.lua([[require('aineo.entry').find_office()]])
+
+  eq(child.lua_get(FOUND), {
+    why = 'aineo: aineo-office is installed but cannot be loaded: the office is broken',
+  })
+end
+
+T['the office locator']['refuses an entry module that gives no table, in one line naming its version as none'] = function()
+  child.lua([[package.preload['aineo.office_plugin'] = function() end]])
+
+  eq(child.lua_get(FOUND), {
+    why = 'aineo: aineo-office speaks version nil of the office API, and this aineo speaks version 1: update the one that is older: :help aineo-office',
+  })
+end
+
 --- The names of the office's modules the child has loaded, sorted.
 local OFFICE_MODULES_LOADED = [[(function()
   local names = vim.tbl_filter(function(name)

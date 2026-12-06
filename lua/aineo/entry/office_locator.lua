@@ -34,26 +34,40 @@ local function is_not_found(failure)
   return failure:find(("module '%s' not found"):format(ENTRY_MODULE), 1, true) ~= nil
 end
 
+--- The line that told why the entry module cannot be loaded, the first time
+--- its loader raised; `nil` until then. Lua's `require` remembers a module
+--- whose loader raised only as "loop or previous error", so the cause is kept
+--- here and told each time.
+---@type string|nil
+local load_failure
+
 --- The office's entry module, required the first time it is asked for; `nil`
 --- when the office is not installed, cannot be loaded or speaks another
 --- version of the office API than aineo's host
 --- (`aineo.entry.office_host`'s `API_VERSION`), with the line that says which
---- and whether the office is installed.
+--- and whether the office is installed. An entry module that is no table
+--- speaks no version, `nil`. Once its loader has raised, the line that told
+--- its error is given each time.
 ---
 ---@return table|nil entry the module `aineo.office_plugin`
 ---@return string|nil why one line, when there is no entry module
 ---@return boolean is_installed whether the entry module was found, usable or not
 function M.find()
+  if load_failure then
+    return nil, load_failure, true
+  end
   local loaded, entry = pcall(require, ENTRY_MODULE)
   if not loaded then
     local failure = tostring(entry)
     if is_not_found(failure) then
       return nil, NOT_INSTALLED, false
     end
-    return nil, CANNOT_BE_LOADED:format(failure:match('^[^\n]*')), true
+    load_failure = CANNOT_BE_LOADED:format(failure:match('^[^\n]*'))
+    return nil, load_failure, true
   end
-  if entry.api_version ~= office_host.API_VERSION then
-    return nil, ANOTHER_VERSION:format(tostring(entry.api_version), office_host.API_VERSION), true
+  local version = type(entry) == 'table' and entry.api_version or nil
+  if version ~= office_host.API_VERSION then
+    return nil, ANOTHER_VERSION:format(tostring(version), office_host.API_VERSION), true
   end
   return entry, nil, true
 end
