@@ -193,7 +193,7 @@ T['the status list']['opens with a rule across the stage in the colour of names'
   eq(foreground_at(picture, 20, 5), NAME_COLOUR)
 end
 
-T['the status list']['names each agent and the state it is in, the dot in the agent’s colour'] = function()
+T['the status list']['names each agent, a subagent by the first name it is given, and the state it is in, the dot in the agent’s colour'] = function()
   local picture = picture_of(25, scene.agents_in('working', 'standing'))
 
   eq(
@@ -202,7 +202,7 @@ T['the status list']['names each agent and the state it is in, the dot in the ag
   )
   eq(
     { text_at(picture, 22, 1, 1), text_at(picture, 22, 3, 6), text_at(picture, 22, 13, 8) },
-    { '●', 'agent2', 'standing' }
+    { '●', 'Diego ', 'standing' }
   )
   eq(
     { foreground_at(picture, 21, 1), foreground_at(picture, 22, 1) },
@@ -263,12 +263,14 @@ T['the status list']['says what the activity says it is, over the state’s word
   eq(text_at(picture, 21, 13, 16), 'waters the plant')
 end
 
-T['the status list']['cuts a long name to nine cells and a long label to the width'] = function()
-  local picture = picture_of(25, { { id = 'agent-with-a-long-id', state = 'working' } }, nil, {
+T['the status list']['names a subagent by its first name and its type, cut to nine cells, and cuts a long label to the width'] = function()
+  local subagent =
+    { id = 'agent2', state = 'working', agent_type = 'neovim-claude-code-integrator' }
+  local picture = picture_of(25, { subagent }, nil, {
     state_labels = { working = ('x'):rep(60) },
   })
 
-  eq(text_at(picture, 21, 3, 9), 'agent-wit')
+  eq(text_at(picture, 21, 3, 9), 'Diego · n')
   eq(text_at(picture, 21, 12, 1), ' ')
   eq(text_at(picture, 21, 13, 26), ('x'):rep(26))
   eq(text_at(picture, 21, 39, 1), ' ')
@@ -280,8 +282,95 @@ T['the status list']['counts the agents that do not fit after the last one it li
     scene.agents_in('working', 'working', 'working', 'working', 'working', 'working')
   )
 
-  eq(text_at(picture, 23, 3, 6), 'agent3')
+  eq(text_at(picture, 23, 3, 4), 'Yuki')
   eq(text_at(picture, 24, 3, 7), '+3 more')
+end
+
+T['the first names'] = MiniTest.new_set()
+
+--- Two ids of subagents whose ids pick the same first name.
+local ONE_OF_A_PAIR, OTHER_OF_A_PAIR = 's16', 's30'
+
+--- The first name the status list gives the agent on its line `line`, the
+--- agents `agents` on the stage.
+---
+---@param agents aineo.office_states.Agent[]
+---@param line integer from 1
+---@return string
+local function listed_name(agents, line)
+  return vim.trim(text_at(picture_of(25, agents), 20 + line, 3, 9))
+end
+
+T['the first names']['are the same for an id on every start, whoever else is in the office'] = function()
+  local alone = { { id = 'main', state = 'working' }, { id = ONE_OF_A_PAIR, state = 'working' } }
+  local after_another = {
+    { id = 'main', state = 'working' },
+    { id = 'agent2', state = 'working' },
+    { id = ONE_OF_A_PAIR, state = 'working' },
+  }
+
+  eq({ listed_name(alone, 2), listed_name(after_another, 3) }, { 'Lena', 'Lena' })
+end
+
+T['the first names']['differ for two subagents whose ids pick the same, the later taking the next free'] = function()
+  local main = { id = 'main', state = 'working' }
+  local one = { id = ONE_OF_A_PAIR, state = 'working' }
+  local other = { id = OTHER_OF_A_PAIR, state = 'working' }
+
+  eq({
+    listed_name({ main, other }, 2),
+    listed_name({ main, one, other }, 2),
+    listed_name({ main, one, other }, 3),
+  }, { 'Lena', 'Lena', 'Ravi' })
+end
+
+T['the first names']['are kept by a subagent when the one whose name it could not take leaves'] = function()
+  local main = { id = 'main', state = 'working' }
+  local one = { id = ONE_OF_A_PAIR, state = 'working' }
+  local other = { id = OTHER_OF_A_PAIR, state = 'working' }
+  local pack = scene.people_pack(EVERY_CELL, { P = { piece = 'left' } })
+  local stage = scene.stage_of(pack, 40, 25)
+  stage.advance({ main, one, other }, 0)
+
+  stage.advance({ main, other }, 1)
+
+  eq(vim.trim(text_at(stage.picture(), 22, 3, 9)), 'Ravi')
+end
+
+--- `count` subagents at work, `filler1` and on, after the main agent.
+---
+---@param count integer
+---@return aineo.office_states.Agent[]
+local function main_and_fillers(count)
+  local agents = { { id = 'main', state = 'working' } }
+  for number = 1, count do
+    table.insert(agents, { id = 'filler' .. number, state = 'working' })
+  end
+  return agents
+end
+
+T['the first names']['give a subagent the name its id picks when another subagent has every name'] = function()
+  local pack = scene.people_pack(EVERY_CELL, { P = { piece = 'left' } })
+  local stage = scene.stage_of(pack, 40, 25)
+  local everyone = main_and_fillers(60)
+  stage.advance(everyone, 0)
+
+  table.insert(everyone, 2, { id = ONE_OF_A_PAIR, state = 'working' })
+  stage.advance(everyone, 1)
+
+  eq(vim.trim(text_at(stage.picture(), 22, 3, 9)), 'Lena')
+end
+
+T['the first names']['gain the type of a subagent once it is known'] = function()
+  local main = { id = 'main', state = 'working' }
+  local pack = scene.people_pack(EVERY_CELL, { P = { piece = 'left' } })
+  local stage = scene.stage_of(pack, 40, 25)
+  stage.advance({ main, { id = 'agent2', state = 'working' } }, 0)
+  local untyped = text_at(stage.picture(), 22, 3, 9)
+
+  stage.advance({ main, { id = 'agent2', state = 'working', agent_type = 'ui' } }, 1)
+
+  eq({ untyped, text_at(stage.picture(), 22, 3, 9) }, { 'Diego    ', 'Diego · u' })
 end
 
 return T

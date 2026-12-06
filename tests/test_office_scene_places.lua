@@ -347,7 +347,7 @@ local function crew_of_four(...)
   return agents
 end
 
-T['an agent with no desk of its own']['works at a desk no agent has, not at an agent’s own while it is away'] = function()
+T['an agent with no desk of its own']['is given the desk an agent leaves, not one of an agent away from it, and works at it'] = function()
   local stage = desks_and_asides('# plan\n \n aaa.d.d\n', 7)
   stage.advance(crew_of_four('standing', 'standing', 'standing'), 0)
   stage.advance(crew_of_four('standing', false, 'standing'), 1)
@@ -358,36 +358,184 @@ T['an agent with no desk of its own']['works at a desk no agent has, not at an a
   eq(where_are(stage, 7)[3], '6,0')
 end
 
-T['an agent with no desk of its own']['works, when no desk is empty, at the desk of an idle agent away from it'] = function()
+T['an agent with no desk of its own']['sits, when it is a subagent, at no desk, not even an idle agent’s away from it'] = function()
   local stage = desks_and_asides('# plan\n \n aaa.d.d\n', 7)
   stage.advance(crew_of_four('standing', 'idle', 'standing'), 0)
 
   stage.advance(crew_of_four('standing', 'idle', 'working'), 1)
   stage.advance(crew_of_four('standing', 'idle', 'working'), 8)
 
+  eq(vim.tbl_contains({ '4,0', '6,0' }, where_are(stage, 7)[3]), false)
+end
+
+T['an agent with no desk of its own']['works, when the main agent has none, at the desk of an idle agent away from it'] = function()
+  local stage = desks_and_asides('# plan\n \n aaa.d.d\n', 7)
+  local two, three = { id = 'two', state = 'standing' }, { id = 'three', state = 'idle' }
+  stage.advance({ two, three, { id = 'main', state = 'standing' } }, 0)
+
+  stage.advance({ two, three, { id = 'main', state = 'working' } }, 1)
+  stage.advance({ two, three, { id = 'main', state = 'working' } }, 8)
+
   eq(where_are(stage, 7)[3], '6,0')
 end
 
 T['an agent with no desk of its own']['steps off beside the desk when its owner comes back, and the owner sits'] = function()
   local stage = desks_and_asides('# plan\n \n aa.db\n', 5)
-  stage.advance(crew_of_four('idle', 'working'), 0)
-  stage.advance(crew_of_four('idle', 'working'), 6)
+  local main = { id = 'main', state = 'working' }
+  stage.advance({ { id = 'two', state = 'idle' }, main }, 0)
+  stage.advance({ { id = 'two', state = 'idle' }, main }, 6)
 
-  stage.advance(crew_of_four('working', 'working'), 7)
-  stage.advance(crew_of_four('working', 'working'), 14)
+  stage.advance({ { id = 'two', state = 'working' }, main }, 7)
+  stage.advance({ { id = 'two', state = 'working' }, main }, 14)
 
   eq(vim.list_slice(where_are(stage, 5), 1, 2), { '3,0', '4,0' })
 end
 
-T['an agent with no desk of its own']['leaves the empty desk another such agent is at to it'] = function()
-  local stage = desks_and_asides('# plan\n \n aaaa.d.d\n', 8)
-  stage.advance(crew_of_four('standing', 'standing', 'standing', 'standing'), 0)
-  stage.advance(crew_of_four('standing', false, 'standing', 'standing'), 1)
+T['a floor that shrinks'] = MiniTest.new_set()
 
-  stage.advance(crew_of_four('standing', false, 'working', 'working'), 2)
-  stage.advance(crew_of_four('standing', false, 'working', 'working'), 10)
+--- How tall the stages of the group are: tall enough for the status list.
+local TALL = 24
 
-  eq(vim.list_slice(where_are(stage, 8), 3, 4), { '7,0', '3,0' })
+--- A stage, `width` cells wide and `TALL` rows tall, of a plan of ten cells
+--- of floor and then desks two cells apart that repeat to fill the width: the
+--- first desk at the cell 10, the second at 12, and so on, each over a name
+--- plate two cells wide on the row below. Its agents sit at their desks while
+--- working, in four colours, and the random source always gives 0. `below`
+--- adds rows to the plan under the plates.
+---
+---@param width integer
+---@param below? string the rows of the plan below the plates, none by default
+---@return aineo.office_scene.Stage
+local function desks_that_repeat(width, below)
+  local pack = scene.people_pack(
+    '# plan\n           ~~\n ..........d.\n ..........P.\n' .. (below or ''),
+    { d = { spot = 'desk', sitting = true }, P = { piece = 'plate', shows = 'name' } },
+    {
+      characters = FOUR_COLOURS,
+      activities = { work = { steps = { { at = 'desk', pose = 'sitting' } } } },
+      states = { standing = 'work', working = 'work' },
+    },
+    {
+      ['art/plate.txt'] = 'colours: W = brown\nanchor: 0, 1\narea name: 0, 0, 2 x 2\n---\nWW\nWW\n',
+    }
+  )
+  return scene.stage_of(pack, width, TALL, { random = scene.always(0) })
+end
+
+--- The rows of text of the plan of `picture`, `TALL` rows tall, the status
+--- list left out, as one text, a cell with no text in it read as a space.
+---
+---@param picture aineo.office_scene.Picture
+---@return string
+local function plan_text(picture)
+  local rows = vim.list_slice(picture.rows, 1, TALL - picture.status_list_height)
+  local text = table.concat(
+    vim.tbl_map(function(row)
+      return row.text
+    end, rows),
+    '\n'
+  )
+  return (text:gsub('▀', ' '))
+end
+
+--- The names on the lines of the status list of `picture`, `TALL` rows tall,
+--- with no space around them.
+---
+---@param picture aineo.office_scene.Picture
+---@return string[]
+local function listed_names(picture)
+  local first = TALL - picture.status_list_height + 1
+  return vim.tbl_map(function(row)
+    return vim.trim((vim.fn.strcharpart(row.text, 3, 9):gsub('▀', ' ')))
+  end, vim.list_slice(picture.rows, first + 1, TALL))
+end
+
+T['a floor that shrinks']['seats the agents that fit, notes how many more there are, and lists them all'] = function()
+  local stage = desks_that_repeat(18)
+  local four = crew_of_four('working', 'working', 'working', 'working')
+  stage.advance(four, 0)
+
+  stage.resize(14, TALL)
+  stage.advance(four, 1)
+
+  local picture = stage.picture()
+  eq(vim.list_slice(where_are(stage, 14), 1, 2), { '10,0', '12,0' })
+  eq(vim.fn.strcharpart(picture.rows[2].text, 10, 4), 'maFa')
+  eq(plan_text(picture):find('+2 more', 1, true) ~= nil, true)
+  eq(listed_names(picture), { 'main', 'Fatima', 'Tomas', 'Anya' })
+end
+
+T['a floor that shrinks']['notes nothing where the cells of the note are wall'] = function()
+  local stage = desks_that_repeat(14, '~############\n')
+
+  stage.advance(crew_of_four('working', 'working', 'working', 'working'), 0)
+
+  eq(plan_text(stage.picture()):find('more', 1, true), nil)
+end
+
+T['a floor that shrinks']['leaves the agents with no desk on the floor, at none'] = function()
+  local stage = desks_that_repeat(18)
+  local four = crew_of_four('working', 'working', 'working', 'working')
+  stage.advance(four, 0)
+
+  stage.resize(14, TALL)
+  stage.advance(four, 1)
+
+  local picture = stage.picture()
+  local third, fourth =
+    scene.agent_cell(picture, 14, 2, YELLOW), scene.agent_cell(picture, 14, 2, LIME)
+  local desks = { '10,0', '12,0' }
+  eq({ third ~= 'nowhere', fourth ~= 'nowhere' }, { true, true })
+  eq({ vim.tbl_contains(desks, third), vim.tbl_contains(desks, fourth) }, { false, false })
+end
+
+T['a floor that shrinks']['seats them all again when it grows back, those that sat keeping their desks'] = function()
+  local stage = desks_that_repeat(18)
+  local four = crew_of_four('working', 'working', 'working', 'working')
+  stage.advance(four, 0)
+  stage.resize(14, TALL)
+  stage.advance(four, 1)
+
+  stage.resize(18, TALL)
+  stage.advance(four, 2)
+  stage.advance(four, 10)
+
+  eq(where_are(stage, 18), { '10,0', '12,0', '14,0', '16,0' })
+  eq(plan_text(stage.picture()):find('more', 1, true), nil)
+end
+
+T['a floor that shrinks']['moves no agent when every one still fits'] = function()
+  local stage = desks_that_repeat(18)
+  local three = crew_of_four('working', 'working', 'working')
+  stage.advance(three, 0)
+  stage.advance(crew_of_four('working', false, 'working'), 1)
+
+  stage.resize(16, TALL)
+  stage.advance(crew_of_four('working', false, 'working'), 2)
+
+  eq(where_are(stage, 16), { '10,0', 'nowhere', '14,0', 'nowhere' })
+end
+
+T['a floor that shrinks']['moves an agent whose desk is gone to a free desk that is left'] = function()
+  local stage = desks_that_repeat(18)
+  stage.advance(crew_of_four('working', 'working', 'working'), 0)
+  stage.advance(crew_of_four('working', false, 'working'), 1)
+
+  stage.resize(14, TALL)
+  stage.advance(crew_of_four('working', false, 'working'), 2)
+
+  eq(where_are(stage, 14), { '10,0', 'nowhere', '12,0', 'nowhere' })
+  eq(vim.fn.strcharpart(stage.picture().rows[2].text, 10, 4), 'maTo')
+end
+
+T['a floor that shrinks']['seats the next agent that waits at the desk an agent leaves'] = function()
+  local stage = desks_that_repeat(14)
+  stage.advance(crew_of_four('working', 'working', 'working', 'working'), 0)
+
+  stage.advance(crew_of_four('working', false, 'working', 'working'), 1)
+  stage.advance(crew_of_four('working', false, 'working', 'working'), 10)
+
+  eq(vim.list_slice(where_are(stage, 14), 1, 3), { '10,0', 'nowhere', '12,0' })
 end
 
 T['a stage'] = MiniTest.new_set()

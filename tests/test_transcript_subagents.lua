@@ -99,6 +99,16 @@ local function write_subagent(session, id, state)
   fake_transcript.append(agent_file(session, id), RECORDED_SUBAGENT)
 end
 
+--- Writes `meta` as the meta file of the subagent `id`.
+---
+---@param session transcript_subagents.Session
+---@param id string
+---@param meta table
+local function write_meta(session, id, meta)
+  vim.fn.mkdir(session.folder, 'p')
+  vim.fn.writefile({ vim.json.encode(meta) }, meta_file(session, id))
+end
+
 --- The number of handles of the kind `kind` (`'fs_event'`, `'timer'`) that are
 --- open in this Neovim.
 ---
@@ -122,6 +132,17 @@ end
 local function signals_of_agent(signals, id)
   return vim.tbl_filter(function(signal)
     return signal.agent == id
+  end, signals)
+end
+
+--- The signals of the kind `kind` that `signals` hold.
+---
+---@param signals aineo.transcript.Signal[]
+---@param kind string
+---@return aineo.transcript.Signal[]
+local function signals_of_kind(signals, kind)
+  return vim.tbl_filter(function(signal)
+    return signal.kind == kind
   end, signals)
 end
 
@@ -271,6 +292,27 @@ T['a subagent running when the follower starts']['arrives naming the call that s
   )
 end
 
+T['a subagent running when the follower starts']['arrives with the type its meta file gives it'] = function()
+  local session = new_session()
+  fake_transcript.append(session.transcript, RECORDED_TURN)
+  write_subagent(session, SUBAGENT, 'running')
+
+  follow(session)
+
+  eq(signals_of_agent(session.signals, SUBAGENT)[1].agent_type, 'Explore')
+end
+
+T['a subagent running when the follower starts']['arrives with no type when its meta file gives none'] = function()
+  local session = new_session()
+  fake_transcript.append(session.transcript, RECORDED_TURN)
+  write_meta(session, SUBAGENT, { toolUseId = 'toolu_fixture0010' })
+  fake_transcript.append(agent_file(session, SUBAGENT), RECORDED_SUBAGENT)
+
+  follow(session)
+
+  eq(signals_of_agent(session.signals, SUBAGENT)[1].agent_type, nil)
+end
+
 T['a subagent running when the follower starts']['is not drawn when its meta says it finished'] = function()
   local session = new_session()
   fake_transcript.append(session.transcript, RECORDED_TURN)
@@ -329,6 +371,22 @@ T['a subagent that arrives without a meta file yet']['is taken to run, and leave
   eq(
     kinds_of(signals_of_agent(session.signals, SUBAGENT)),
     followed_by(ARRIVAL_KINDS, { 'subagent_finished' })
+  )
+end
+
+T['a subagent that arrives without a meta file yet']['is given its type once its meta file names it'] = function()
+  local session = new_session()
+  follow(session)
+  fake_transcript.append(agent_file(session, SUBAGENT), RECORDED_SUBAGENT)
+  wait_for_signals(session, SUBAGENT, #ARRIVAL_KINDS)
+
+  write_meta(session, SUBAGENT, { agentType = 'ui-expert' })
+  wait_for_kind(session, 'subagent_typed')
+  vim.wait(QUIET_MS)
+
+  eq(
+    signals_of_kind(session.signals, 'subagent_typed'),
+    { { agent = SUBAGENT, kind = 'subagent_typed', agent_type = 'ui-expert' } }
   )
 end
 

@@ -23,6 +23,7 @@ local MOST_OF_A_KIND = 4
 ---@field id string the agent's id
 ---@field kind string 'agent' for the main agent, 'subagent' for the others
 ---@field place? integer the agent's place among the agents, from 1, kept while it stays; none for an animal
+---@field desk? integer the number of the agent's desk among the desks of the layout (`seating.lua`); none for an agent that has none, and for an animal
 ---@field colour_index integer which of its kind's colours it takes: its place for an agent, its number among its kind for an animal
 ---@field column number the cell column it is at, between cells while it walks
 ---@field row number the cell row its feet are at

@@ -3,6 +3,7 @@
 --- and what it is doing; the agents that do not fit are counted on the last
 --- line.
 
+local agent_names = require('aineo.office_scene.agent_names')
 local cell_text = require('aineo.office_scene.cell_text')
 local colours = require('aineo.office_scene.colours')
 local roles = require('aineo.office_scene.roles')
@@ -65,7 +66,7 @@ local function write_line(canvas, drawing, row, index)
   canvas.write_text(
     NAME_COLUMN,
     row,
-    cell_text.cut_to(agent.id, NAME_CELLS),
+    agent_names.label_in(agent, drawing.names[agent.id], NAME_CELLS),
     { foreground = pack.text_colours.name }
   )
   canvas.write_text(
