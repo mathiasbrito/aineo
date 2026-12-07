@@ -2,7 +2,7 @@ local MiniTest = require('mini.test')
 local claude_session = dofile('tests/helpers/claude_session.lua')
 local entry = dofile('tests/helpers/entry.lua')
 local fixture = dofile('tests/helpers/fixture.lua')
-local stand_in = dofile('tests/helpers/office_stand_in.lua')
+local office_stub = dofile('tests/helpers/office_stub.lua')
 local tabs = dofile('tests/helpers/entry_tabs.lua')
 
 local eq = MiniTest.expect.equality
@@ -805,14 +805,14 @@ end
 T['the office'] = MiniTest.new_set()
 
 --- How many ends of a session, and changes of it, the stand-in office of the
---- child's tab has been told since `before` (`stand_in.told()`), waiting for
+--- child's tab has been told since `before` (`office_stub.told()`), waiting for
 --- the hooks of the fakes started meanwhile to be delivered first.
 ---
----@param before aineo.tests.OfficeTold
+---@param before table what the stand-in office had been told (`office_stub.told()`)
 ---@return { ended: integer, changed: integer }
 local function office_told_since(before)
   claude_session.wait_for_deliveries(child)
-  local after = stand_in.told(child)
+  local after = office_stub.told(child)
   return {
     ended = after.session_ended - before.session_ended,
     changed = after.session_changed - before.session_changed,
@@ -820,11 +820,11 @@ local function office_told_since(before)
 end
 
 T['the office']['is told the end of an attached claim the tab moves to another session it attaches to'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
   local other = background_entry({ id = OTHER_SHORT_ID, sessionId = OTHER })
   local _, fake = open_listing('claim-attach-office-move', { background_entry(), other })
   claim_until_attached(fake)
-  local before = stand_in.told(child)
+  local before = office_stub.told(child)
 
   child.cmd('Aineo claim ' .. OTHER)
   claude_session.start_arguments(fake, 3)
@@ -834,10 +834,10 @@ T['the office']['is told the end of an attached claim the tab moves to another s
 end
 
 T['the office']['is told the end of an attached claim the tab moves to a session it cannot attach to'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
   local _, fake = open_listing('claim-attach-office-move-ro', { background_entry() })
   claim_until_attached(fake)
-  local before = stand_in.told(child)
+  local before = office_stub.told(child)
 
   child.cmd('Aineo claim ' .. OTHER)
   claude_session.start_arguments(fake, 3)

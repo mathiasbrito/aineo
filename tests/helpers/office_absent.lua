@@ -1,8 +1,8 @@
 --- Makes a child Neovim one in which the office is not installed, as when the
 --- plugin aineo-office is not on 'runtimepath': every module of the office
---- (`aineo.office`, `aineo.office_pack`, …, the entry module among them) is
---- found by no searcher, so `require()` of one fails as for a module that
---- does not exist.
+--- (`aineo_office` and the modules under it) is found by no searcher, so
+--- `require()` of one fails as for a module that does not exist, even with
+--- the stand-in of `tests/helpers/office_stub.lua` on 'runtimepath'.
 
 local M = {}
 
@@ -15,7 +15,7 @@ M.NOT_INSTALLED =
 M.HIDE = [[
   for index, searcher in ipairs(package.loaders) do
     package.loaders[index] = function(name)
-      if name:match('^aineo%.office') then
+      if name:match('^aineo_office') then
         return '\n\tno office module here: aineo-office is not installed'
       end
       return searcher(name)

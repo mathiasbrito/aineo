@@ -3,7 +3,6 @@ local claude_session = dofile('tests/helpers/claude_session.lua')
 local entry = dofile('tests/helpers/entry.lua')
 local health = dofile('tests/helpers/health.lua')
 local office_absent = dofile('tests/helpers/office_absent.lua')
-local office_cells = dofile('tests/helpers/office_cells.lua')
 
 local eq = MiniTest.expect.equality
 
@@ -56,6 +55,11 @@ local function open_layout(name)
   claude_session.wait_for_status(child, 'ready')
 end
 
+--- The number of floating windows the child shows, such as an office's.
+local FLOATING_WINDOWS = [[#vim.tbl_filter(function(window)
+  return vim.api.nvim_win_get_config(window).relative ~= ''
+end, vim.api.nvim_list_wins())]]
+
 T['with the office not installed'] = MiniTest.new_set()
 
 T['with the office not installed']['each word of :Aineo office that needs no tab tells the one line and does nothing else'] =
@@ -99,7 +103,7 @@ T['with the office not installed']['each word of :Aineo office that shows the of
   entry.command(child, command)
 
   eq(entry.messages(child), TOLD_NOT_INSTALLED)
-  eq(office_cells.window(child), vim.NIL)
+  eq(child.lua_get(FLOATING_WINDOWS), 0)
 end
 
 T['with the office not installed']['opening the layout says nothing of the office'] = function()

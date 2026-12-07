@@ -2,8 +2,7 @@ local MiniTest = require('mini.test')
 local claude_session = dofile('tests/helpers/claude_session.lua')
 local entry = dofile('tests/helpers/entry.lua')
 local fake_transcript = dofile('tests/helpers/fake_transcript.lua')
-local office_cells = dofile('tests/helpers/office_cells.lua')
-local stand_in = dofile('tests/helpers/office_stand_in.lua')
+local office_stub = dofile('tests/helpers/office_stub.lua')
 
 local eq = MiniTest.expect.equality
 
@@ -131,42 +130,36 @@ local function write_transcript_elsewhere(session, lines)
   return path
 end
 
---- Has the tracker of every office the child makes keep the kinds of the
---- signals it takes in `_G.taken`.
-local KEEP_THE_SIGNALS_TAKEN = [[
-  local office_states = require('aineo.office_states')
-  local new_tracker = office_states.new_tracker
-  _G.taken = {}
-  office_states.new_tracker = function(options)
-    local tracker = new_tracker(options)
-    local take = tracker.take
-    tracker.take = function(signal, now)
-      table.insert(_G.taken, signal.kind)
-      return take(signal, now)
-    end
-    return tracker
-  end
-]]
+--- Opens the layout as `open_layout()` does, with the office a stand-in
+--- (`tests/helpers/office_stub.lua`) from before the tab opens.
+---
+---@param name string
+local function open_layout_with_stand_in_offices(name)
+  office_stub.install(child)
+  open_layout(name)
+end
+
+--- The transcript the tab hands its office now.
+---
+---@return string|nil
+local function transcript_handed()
+  return (office_stub.transcript_asked(child))
+end
 
 T['the transcript a SessionStart hook named'] = MiniTest.new_set()
 
-T['the transcript a SessionStart hook named']['is the one the office follows, wherever Claude Code wrote it'] = function()
-  open_layout('office-hook-path')
+T['the transcript a SessionStart hook named']['is the one the tab hands the office, wherever Claude Code wrote it'] = function()
+  open_layout_with_stand_in_offices('office-hook-path')
   local session = tab_session()
-  tell_transcript(session, write_transcript_elsewhere(session, vim.list_slice(RECORDED_TURN, 1, 5)))
+  local named = write_transcript_elsewhere(session, vim.list_slice(RECORDED_TURN, 1, 5))
 
-  entry.command(child, 'Aineo office')
+  tell_transcript(session, named)
 
-  eq(
-    vim.wait(5000, function()
-      return office_cells.is_at(child, 'file_cabinet')
-    end, 50),
-    true
-  )
+  eq(transcript_handed(), named)
 end
 
 T['the transcript a SessionStart hook named']['wins over one Claude Code’s folder rule finds for the session'] = function()
-  open_layout('office-hook-wins')
+  open_layout_with_stand_in_offices('office-hook-wins')
   local session = tab_session()
   local stale = vim.fs.joinpath(
     child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]]),
@@ -176,89 +169,20 @@ T['the transcript a SessionStart hook named']['wins over one Claude Code’s fol
   )
   vim.fn.mkdir(vim.fs.dirname(stale), 'p')
   fake_transcript.append(stale, RECORDED_TURN)
-  tell_transcript(session, write_transcript_elsewhere(session, vim.list_slice(RECORDED_TURN, 1, 5)))
+  local named = write_transcript_elsewhere(session, vim.list_slice(RECORDED_TURN, 1, 5))
 
-  entry.command(child, 'Aineo office')
-
-  eq(
-    vim.wait(5000, function()
-      return office_cells.is_at(child, 'file_cabinet')
-    end, 50),
-    true
-  )
-end
-
-T['the transcript a SessionStart hook named']['is followed to the session it says Claude Code went on in'] = function()
-  open_layout('office-hook-continued')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
-  local session = tab_session()
-  local continued_in = '22222222-2222-4222-8222-222222222222'
-  local directory = vim.fs.joinpath(child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]]), 'continued')
-  local named = vim.fs.joinpath(directory, session .. '.jsonl')
-  fake_transcript.append(named, {
-    vim.json.encode({
-      type = 'continued-in',
-      timestamp = os.date('!%Y-%m-%dT%H:%M:%S.000Z', os.time() + 5),
-      sessionId = session,
-      continuedInSessionId = continued_in,
-    }),
-  })
-  fake_transcript.append(
-    vim.fs.joinpath(directory, continued_in .. '.jsonl'),
-    vim.list_slice(RECORDED_TURN, 1, 5)
-  )
   tell_transcript(session, named)
 
-  entry.command(child, 'Aineo office')
-
-  eq(child.lua_get('_G.taken'), { 'prompt', 'tool_started' })
+  eq(transcript_handed(), named)
 end
 
-T['the transcript a SessionStart hook named']['is not followed to a session a line stamped before the tab began following says it went on in'] = function()
-  open_layout('office-hook-continued-old')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
-  local session = tab_session()
-  local continued_in = '22222222-2222-4222-8222-222222222222'
-  local directory = vim.fs.joinpath(child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]]), 'continued-old')
-  local named = vim.fs.joinpath(directory, session .. '.jsonl')
-  fake_transcript.append(named, {
-    vim.json.encode({
-      type = 'continued-in',
-      timestamp = os.date('!%Y-%m-%dT%H:%M:%S.000Z', os.time() - 600),
-      sessionId = session,
-      continuedInSessionId = continued_in,
-    }),
-  })
-  fake_transcript.append(
-    vim.fs.joinpath(directory, continued_in .. '.jsonl'),
-    vim.list_slice(RECORDED_TURN, 1, 5)
-  )
-  tell_transcript(session, named)
+T['the transcript a SessionStart hook named']['is not handed to the office for a session the tab does not run'] = function()
+  open_layout_with_stand_in_offices('office-hook-other')
+  local named = write_transcript_elsewhere(OTHER_SESSION, vim.list_slice(RECORDED_TURN, 1, 5))
 
-  entry.command(child, 'Aineo office')
+  tell_transcript(OTHER_SESSION, named)
 
-  eq(child.lua_get('_G.taken'), {})
-end
-
-T['the transcript a SessionStart hook named']['is not followed for a session the tab does not run'] = function()
-  open_layout('office-hook-other')
-  tell_transcript(
-    OTHER_SESSION,
-    write_transcript_elsewhere(OTHER_SESSION, vim.list_slice(RECORDED_TURN, 1, 5))
-  )
-
-  entry.command(child, 'Aineo office')
-
-  eq(office_cells.is_on_the_sofa(child), true)
-end
-
---- Opens the layout as `open_layout()` does, with the office module a
---- stand-in (`tests/helpers/office_stand_in.lua`) from before the tab opens.
----
----@param name string
-local function open_layout_with_stand_in_offices(name)
-  stand_in.install(child)
-  open_layout(name)
+  eq(transcript_handed() ~= named, true)
 end
 
 --- A session of the form Claude Code gives that the tab switches to, one for
@@ -294,58 +218,58 @@ T['a switch of the tab’s session'] = MiniTest.new_set()
 T['a switch of the tab’s session']['is told to the office of the tab'] = function()
   local new_session = new_session_numbered(1)
   open_layout_with_stand_in_offices('office-switch')
-  local at_start = stand_in.told(child).session_changed
+  local at_start = office_stub.told(child).session_changed
 
   tell_switch_to(new_session)
 
   eq(tab_session(), new_session)
-  eq(stand_in.told(child).session_changed - at_start, 1)
+  eq(office_stub.told(child).session_changed - at_start, 1)
 end
 
 T['a switch of the tab’s session']['is not told to the office by a hook of the session the tab runs, which names no transcript'] = function()
   open_layout_with_stand_in_offices('office-switch-same')
-  local at_start = stand_in.told(child).session_changed
+  local at_start = office_stub.told(child).session_changed
 
   run_and_settle([[
     local claude = require('aineo.claude')
     claude.receive_session_event('SessionStart', claude.session_id(), 'compact', claude.start_token(), nil, nil, nil)
   ]])
 
-  eq(stand_in.told(child).session_changed - at_start, 0)
+  eq(office_stub.told(child).session_changed - at_start, 0)
 end
 
 T['a switch of the tab’s session']['is told again when a hook then names another transcript for the session the tab runs now'] = function()
   local new_session = new_session_numbered(3)
   open_layout_with_stand_in_offices('office-switch-path')
-  local at_start = stand_in.told(child).session_changed
+  local at_start = office_stub.told(child).session_changed
   tell_switch_to(new_session)
 
   tell_transcript(new_session, '/named/by/the/hook.jsonl')
 
-  eq(stand_in.told(child).session_changed - at_start, 2)
+  eq(office_stub.told(child).session_changed - at_start, 2)
 end
 
 T['a switch of the tab’s session']['is not told again when a hook names a transcript for a session the tab does not run'] = function()
   local new_session = new_session_numbered(4)
   open_layout_with_stand_in_offices('office-switch-path-other')
-  local at_start = stand_in.told(child).session_changed
+  local at_start = office_stub.told(child).session_changed
   tell_switch_to(new_session)
 
   tell_transcript(OTHER_SESSION, '/named/by/the/hook.jsonl')
 
-  eq(stand_in.told(child).session_changed - at_start, 1)
+  eq(office_stub.told(child).session_changed - at_start, 1)
 end
 
 T['a switch of the tab’s session']['is not told again when a hook names the transcript the office follows already'] = function()
   local new_session = new_session_numbered(5)
   open_layout_with_stand_in_offices('office-switch-path-twice')
-  local at_start = stand_in.told(child).session_changed
+  local at_start = office_stub.told(child).session_changed
   tell_switch_to(new_session)
   tell_transcript(new_session, '/named/by/the/hook.jsonl')
 
   tell_transcript(new_session, '/named/by/the/hook.jsonl')
 
-  eq(stand_in.told(child).session_changed - at_start, 2)
+  eq(office_stub.told(child).session_changed - at_start, 2)
 end
 
 --- A session of the form Claude Code gives that a case's tab claims, one for
@@ -383,7 +307,7 @@ local FAKE_THE_CLOCK = [[
 ---@param name string
 ---@param now integer
 local function open_layout_at(name, now)
-  stand_in.install(child)
+  office_stub.install(child)
   child.lua(FAKE_THE_CLOCK, { now })
   open_layout(name)
 end
@@ -393,7 +317,7 @@ T['the moment the tab began following its session'] = MiniTest.new_set()
 T['the moment the tab began following its session']['is the moment its Claude Code started, as the office asks for the transcript'] = function()
   open_layout_at('office-since-made', 1767225600)
 
-  local _, since = stand_in.transcript_asked(child)
+  local _, since = office_stub.transcript_asked(child)
 
   eq(since, 1767225600)
 end
@@ -403,78 +327,41 @@ T['the moment the tab began following its session']['is the moment of its latest
   child.lua('_G.fake_now = 1767226100')
 
   tell_switch_to(new_session_numbered(20))
-  local _, since = stand_in.transcript_asked(child)
+  local _, since = office_stub.transcript_asked(child)
 
   eq(since, 1767226100)
 end
 
 T['a claimed session'] = MiniTest.new_set()
 
-T['a claimed session']['is the one the office acts out, in place of the session of the tab’s own Claude Code'] = function()
+T['a claimed session']['is the one whose transcript the tab hands the office, in place of the session of the tab’s own Claude Code'] = function()
   local claimed = claimed_session_numbered(1)
-  open_layout('office-claim')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
+  open_layout_with_stand_in_offices('office-claim')
   write_transcript_of(claimed, vim.list_slice(RECORDED_TURN, 1, 5))
   write_transcript_of(tab_session(), RECORDED_TURN)
-  child.cmd('Aineo claim ' .. claimed)
-
-  entry.command(child, 'Aineo office')
-
-  eq(child.lua_get('_G.taken'), { 'prompt', 'tool_started' })
-end
-
-T['a claimed session']['is acted out from the moment it is claimed, by an office that shows'] = function()
-  local claimed = claimed_session_numbered(2)
-  open_layout('office-claim-shown')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
-  write_transcript_of(claimed, vim.list_slice(RECORDED_TURN, 1, 5))
-  write_transcript_of(tab_session(), RECORDED_TURN)
-  entry.command(child, 'Aineo office')
-  child.lua('_G.taken = {}')
 
   child.cmd('Aineo claim ' .. claimed)
-
-  eq(child.lua_get('_G.taken'), { 'prompt', 'tool_started' })
-end
-
-T['a session another process switches to under the tab’s token'] = MiniTest.new_set()
-
-T['a session another process switches to under the tab’s token']['is the session the office acts out, as the tab’s claim, once its SessionStart hook, with the tab’s token, names it'] = function()
-  local switched = new_session_numbered(30)
-  open_layout('office-switched-elsewhere')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
-  write_transcript_of(switched, vim.list_slice(RECORDED_TURN, 1, 5))
-  run_and_settle(
-    [[
-      local claude = require('aineo.claude')
-      local own, switched = ...
-      claude.receive_session_event('SessionStart', own, 'startup', claude.start_token(), 1, 111, nil)
-      claude.receive_session_event('SessionStart', switched, 'resume', claude.start_token(), 2, 222, nil)
-    ]],
-    { tab_session(), switched }
-  )
-
-  entry.command(child, 'Aineo office')
 
   eq(
-    child.lua_get(
-      "require('aineo.mcp').session_claimant(vim.fn.stdpath('state'), ...) == vim.v.servername",
-      { switched }
-    ),
-    true
+    transcript_handed(),
+    vim.fs.joinpath(
+      child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]]),
+      'projects',
+      'other',
+      claimed .. '.jsonl'
+    )
   )
-  eq(child.lua_get('_G.taken'), { 'prompt', 'tool_started' })
 end
 
 T['a claimed session']['is told to the office once, not again by a claim of the session the panes follow already'] = function()
   local claimed = claimed_session_numbered(3)
   open_layout_with_stand_in_offices('office-claim-twice')
-  local at_start = stand_in.told(child).session_changed
+  local at_start = office_stub.told(child).session_changed
 
   child.cmd('Aineo claim ' .. claimed)
   child.cmd('Aineo claim ' .. claimed)
 
-  eq(stand_in.told(child).session_changed - at_start, 1)
+  eq(office_stub.told(child).session_changed - at_start, 1)
 end
 
 --- Tells the child's Claude home, as the hook relay does for a `SessionEnd`
@@ -501,7 +388,7 @@ T['the end of a session']['its SessionEnd hook tells, of the session the tab sho
 
   tell_session_end(tab_session(), 'prompt_input_exit')
 
-  eq(stand_in.told(child).session_ended, 1)
+  eq(office_stub.told(child).session_ended, 1)
 end
 
 T['the end of a session']['its SessionEnd hook tells, of a session the tab does not show, is not told to the office'] = function()
@@ -509,7 +396,7 @@ T['the end of a session']['its SessionEnd hook tells, of a session the tab does 
 
   tell_session_end(OTHER_SESSION, 'prompt_input_exit')
 
-  eq(stand_in.told(child).session_ended, 0)
+  eq(office_stub.told(child).session_ended, 0)
 end
 
 T['the end of a session']['of the tab’s own Claude Code is not told to the office while the tab claims another'] = function()
@@ -518,7 +405,7 @@ T['the end of a session']['of the tab’s own Claude Code is not told to the off
 
   tell_session_end(tab_session(), 'prompt_input_exit')
 
-  eq(stand_in.told(child).session_ended, 0)
+  eq(office_stub.told(child).session_ended, 0)
 end
 
 T['the end of a session']['is told to the office once as the tab’s own session switches to another'] = function()
@@ -526,7 +413,7 @@ T['the end of a session']['is told to the office once as the tab’s own session
 
   tell_switch_to(new_session_numbered(40))
 
-  eq(stand_in.told(child).session_ended, 1)
+  eq(office_stub.told(child).session_ended, 1)
 end
 
 T['the end of a session']['the tab’s Claude Code exiting is told to the office'] = function()
@@ -534,21 +421,21 @@ T['the end of a session']['the tab’s Claude Code exiting is told to the office
 
   child.lua(END_TERMINALS)
   vim.wait(claude_session.PATIENCE_MS, function()
-    return stand_in.told(child).session_ended > 0
+    return office_stub.told(child).session_ended > 0
   end, 20)
 
-  eq(stand_in.told(child).session_ended, 1)
+  eq(office_stub.told(child).session_ended, 1)
 end
 
 T['the end of a session']['is told to the office as the panes leave a session the tab claimed for its own'] = function()
   open_layout_with_stand_in_offices('office-end-claim')
   child.cmd('Aineo claim ' .. claimed_session_numbered(10))
-  local before = stand_in.told(child)
+  local before = office_stub.told(child)
 
   child.cmd('Aineo claim')
 
   eq(
-    { stand_in.told(child).session_ended, stand_in.told(child).session_changed },
+    { office_stub.told(child).session_ended, office_stub.told(child).session_changed },
     { before.session_ended + 1, before.session_changed + 1 }
   )
 end
@@ -558,33 +445,33 @@ T['the end of a session']['is not told to the office as the panes claim another 
 
   child.cmd('Aineo claim ' .. claimed_session_numbered(11))
 
-  eq(stand_in.told(child).session_ended, 0)
+  eq(office_stub.told(child).session_ended, 0)
 end
 
 T['the start of a session'] = MiniTest.new_set()
 
 T['the start of a session']['its SessionStart hook tells, of the session the tab shows, is told to the office'] = function()
   open_layout_with_stand_in_offices('office-start-hook')
-  local before = stand_in.told(child).session_started
+  local before = office_stub.told(child).session_started
 
   tell_transcript(tab_session(), '/named/by/the/start.jsonl')
 
-  eq(stand_in.told(child).session_started, before + 1)
+  eq(office_stub.told(child).session_started, before + 1)
 end
 
 T['the start of a session']['its SessionStart hook tells, of a session the tab does not show, is not told to the office'] = function()
   open_layout_with_stand_in_offices('office-start-hook-other')
-  local before = stand_in.told(child).session_started
+  local before = office_stub.told(child).session_started
 
   tell_transcript(OTHER_SESSION, '/named/by/the/start.jsonl')
 
-  eq(stand_in.told(child).session_started, before)
+  eq(office_stub.told(child).session_started, before)
 end
 
 T['the start of a session']['is told to the office as the tab’s Claude Code is first ready'] = function()
   open_layout_with_stand_in_offices('office-start-ready')
 
-  eq(stand_in.told(child).session_started, 1)
+  eq(office_stub.told(child).session_started, 1)
 end
 
 T['a permission wait'] = MiniTest.new_set()
@@ -596,7 +483,7 @@ T['a permission wait']['reaches the office of the tab, as the main agent or as t
   tell_permission_wait(session, vim.NIL)
   tell_permission_wait(session, 'a0000000000000001')
 
-  eq(stand_in.told(child).waits, { 'main', 'a0000000000000001' })
+  eq(office_stub.told(child).waits, { 'main', 'a0000000000000001' })
 end
 
 T['a permission wait']['is not told to the office when it is of a session the tab does not run'] = function()
@@ -604,48 +491,7 @@ T['a permission wait']['is not told to the office when it is of a session the ta
 
   tell_permission_wait(OTHER_SESSION, vim.NIL)
 
-  eq(stand_in.told(child).waits, {})
-end
-
-T['a permission wait']['reaches the office when it is of a session of the chain the office follows, the continuation of the tab’s session'] = function()
-  open_layout('office-wait-chain')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
-  local session = tab_session()
-  local continued_in = '22222222-2222-4222-8222-222222222222'
-  local directory = vim.fs.joinpath(child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]]), 'wait-chain')
-  local named = vim.fs.joinpath(directory, session .. '.jsonl')
-  fake_transcript.append(named, {
-    vim.json.encode({
-      type = 'continued-in',
-      timestamp = os.date('!%Y-%m-%dT%H:%M:%S.000Z', os.time() + 5),
-      sessionId = session,
-      continuedInSessionId = continued_in,
-    }),
-  })
-  fake_transcript.append(
-    vim.fs.joinpath(directory, continued_in .. '.jsonl'),
-    vim.list_slice(RECORDED_TURN, 1, 5)
-  )
-  tell_transcript(session, named)
-  entry.command(child, 'Aineo office')
-  child.lua('_G.taken = {}')
-
-  tell_permission_wait(continued_in, vim.NIL)
-
-  eq(child.lua_get('_G.taken'), { 'permission_asked' })
-end
-
-T['a permission wait']['reaches the office when it is of the session the tab’s panes follow, a claim'] = function()
-  local claimed = claimed_session_numbered(4)
-  open_layout('office-wait-claim')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
-  child.cmd('Aineo claim ' .. claimed)
-  entry.command(child, 'Aineo office')
-  child.lua('_G.taken = {}')
-
-  tell_permission_wait(claimed, vim.NIL)
-
-  eq(child.lua_get('_G.taken'), { 'permission_asked' })
+  eq(office_stub.told(child).waits, {})
 end
 
 T['a permission wait']['reaches an office that does not follow the session yet when it is of the session the tab’s panes follow, a claim'] = function()
@@ -655,18 +501,7 @@ T['a permission wait']['reaches an office that does not follow the session yet w
 
   tell_permission_wait(claimed, vim.NIL)
 
-  eq(stand_in.told(child).waits, { 'main' })
-end
-
-T['a permission wait']['does not reach the office when it is of a session outside the chain the office follows'] = function()
-  open_layout('office-wait-outside')
-  child.lua(KEEP_THE_SIGNALS_TAKEN)
-  entry.command(child, 'Aineo office')
-  child.lua('_G.taken = {}')
-
-  tell_permission_wait(OTHER_SESSION, vim.NIL)
-
-  eq(child.lua_get('_G.taken'), {})
+  eq(office_stub.told(child).waits, { 'main' })
 end
 
 T['a permission wait']['reaches the office the tab made as it opened, before the office was asked to show'] = function()
@@ -674,18 +509,17 @@ T['a permission wait']['reaches the office the tab made as it opened, before the
 
   tell_permission_wait(tab_session(), vim.NIL)
 
-  eq(stand_in.told(child).made, 1)
-  eq(stand_in.told(child).waits, { 'main' })
+  eq(office_stub.told(child).made, 1)
+  eq(office_stub.told(child).waits, { 'main' })
 end
 
-T['a permission wait']['raises nothing in the real office, shown or not'] = function()
-  open_layout('office-wait-real')
-  tell_permission_wait(tab_session(), vim.NIL)
-  entry.command(child, 'Aineo office')
+T['a permission wait']['reaches the office when it is of a session the office says it follows, a continuation of the tab’s session'] = function()
+  office_stub.install(child, { followed_sessions = { OTHER_SESSION } })
+  open_layout('office-wait-chain')
 
-  tell_permission_wait(tab_session(), vim.NIL)
+  tell_permission_wait(OTHER_SESSION, 'a0000000000000002')
 
-  eq(entry.messages(child), {})
+  eq(office_stub.told(child).waits, { 'a0000000000000002' })
 end
 
 return T
