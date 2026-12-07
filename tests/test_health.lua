@@ -2532,17 +2532,17 @@ T['the autostart']['did not run because aineo was loaded after startup, when che
   })
 end
 
---- Starts an editor as a user starts `nvim`, in a terminal of `child`
+--- Launches an editor as a user starts `nvim`, in a terminal of `child`
 --- (`tests/helpers/entry_editor.lua`), with aineo set to run the fake
 --- `claude` and `start`'s settings, arguments, variables and piped input on
---- top, and returns it once it has settled. `claude.cmd --version` runs the
---- fake too, which exits 1 over a pipe: the editor's Claude Code line is a
---- warning.
+--- top, and returns it once it listens, without waiting for it to start.
+--- `claude.cmd --version` runs the fake too, which exits 1 over a pipe: the
+--- editor's Claude Code line is a warning.
 ---
 ---@param name string the test's own name for the fake's files
 ---@param start? { settings?: table, args?: string[], environment?: table<string, string>, stdin?: string }
 ---@return aineo.test.Editor
-local function start_editor(name, start)
+local function launch_editor(name, start)
   start = start or {}
   local fake = claude_session.fake('health-' .. name, 'ready')
   local settings = vim.tbl_deep_extend(
@@ -2550,11 +2550,23 @@ local function start_editor(name, start)
     { claude = { cmd = claude_session.fake_command() } },
     start.settings or {}
   )
-  return entry_editor.start(child, children.restart, {
+  return entry_editor.launch(child, children.restart, {
     args = vim.list_extend(settings_arguments(settings), start.args or {}),
     environment = vim.tbl_extend('force', fake.environment, start.environment or {}),
     stdin = start.stdin,
   })
+end
+
+--- Launches an editor as `launch_editor()` does, and returns it once it has
+--- started and settled (`entry_editor.settle()`).
+---
+---@param name string the test's own name for the fake's files
+---@param start? { settings?: table, args?: string[], environment?: table<string, string>, stdin?: string }
+---@return aineo.test.Editor
+local function start_editor(name, start)
+  local editor = launch_editor(name, start)
+  entry_editor.settle(editor)
+  return editor
 end
 
 T['the autostart']['is reported to have opened the layout at a bare start'] = function()
@@ -2700,6 +2712,23 @@ T['the autostart']['did not run because a plugin restored a session'] = function
   eq(health.section(report, 'Autostart'), {
     '- the autostart did not run: a session was restored at startup (v:this_session is set)',
   })
+end
+
+T['the autostart']['is recorded as stopped by a wrong setting when a setting of the office is wrong'] = function()
+  local editor = launch_editor('office-setting-wrong', {
+    settings = { office = { idle_ms = 'soon' } },
+  })
+  eq(entry_editor.wait_for_screen(editor, 'office.idle_ms: expected'), true)
+
+  vim.rpcrequest(editor.channel, 'nvim_input', '<CR>')
+
+  eq(
+    vim.wait(5000, function()
+      return not entry_editor.mode(editor).blocking
+    end, 20),
+    true
+  )
+  eq(entry_editor.get(editor, 'vim.g.aineo_startup.reason'), 'wrong-setting')
 end
 
 T['the autostart']['is reported to have failed, with its error, when the open raised'] = function()

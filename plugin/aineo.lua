@@ -7,8 +7,9 @@
 --- and the other homes load when a command, a mapping or the autostart first
 --- needs them. `aineo.entry`, the body of this composition
 --- root, loads with the first command or mapping, and at startup only to
---- tell the user an error (a wrong setting) or when a session plugin has
---- restored a session.
+--- tell the user an error (a wrong setting), when a session plugin has
+--- restored a session, or when the autostart is about to open the layout,
+--- to check the office's settings (which finds the office).
 ---
 --- The prefixes are mapped, and the autostart decided, from the configuration
 --- as it stands when the editor has started (`VimEnter`) — after the user's
@@ -844,24 +845,55 @@ local function open_after_dashboards()
   end)
 end
 
+--- aineo's configuration with the office's settings among them
+--- (`aineo.entry`'s `office_settings()`, which finds the office): what the
+--- layout reads as it opens. Raises its error naming the setting that is
+--- wrong.
+---
+---@return table
+local function resolved_config_with_the_office()
+  local config = require('aineo.config')
+  return (
+    config.resolve_config(
+      vim.g.aineo,
+      config.recorded_setup_options(),
+      require('aineo.entry').office_settings()
+    )
+  )
+end
+
+--- The configuration `resolve` gives; when it raises, the startup is recorded
+--- as `wrong-setting` and its error raised again.
+---
+---@param resolve fun(): table
+---@return table config
+local function resolved_at_startup(resolve)
+  local resolved, config = pcall(resolve)
+  if not resolved then
+    record_startup('wrong-setting')
+    error(config, 0)
+  end
+  return config
+end
+
 --- What the editor does once it has started: maps the prefix the
 --- configuration names, and opens the layout when `autostart` is set and the
 --- start is bare and interactive (`open_after_dashboards()`), recording
 --- its decision, or why it does not open (`record_startup()`). Raises the
 --- configuration's error, recorded as `wrong-setting`, when a setting is
---- wrong.
+--- wrong, and then maps nothing. The office's settings are checked only
+--- when the layout is about to open, which finds the office then.
 local function start_up()
-  local resolved, config = pcall(resolved_config)
-  if not resolved then
-    record_startup('wrong-setting')
-    error(config, 0)
+  local config = resolved_at_startup(resolved_config)
+  local refusal = config.autostart and why_not_bare_interactive() or nil
+  if config.autostart and not refusal then
+    resolved_at_startup(resolved_config_with_the_office)
   end
   map_keys(config)
   if not config.autostart then
     record_startup('autostart-off')
     return
   end
-  local refusal = why_not_bare_interactive()
   if refusal then
     record_startup(refusal)
     return
