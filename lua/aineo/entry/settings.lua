@@ -6,11 +6,11 @@ local office_locator = require('aineo.entry.office_locator')
 
 local M = {}
 
---- The office's settings (`aineo.office_plugin`'s `settings()`), with their
---- defaults and checks; `nil` when the office is not installed or cannot be
---- used (`aineo.entry.office_locator`), which says nothing.
+--- The office's settings (the office entry module's `settings()`), with
+--- their defaults and checks; `nil` when the office is not installed or
+--- cannot be used (`aineo.entry.office_locator`), which says nothing.
 ---
----@return aineo.office_plugin.Setting[]|nil
+---@return aineo.config.OfficeSetting[]|nil
 function M.office_settings()
   local office = office_locator.find()
   return office and office.settings(office_host.host())

@@ -1,5 +1,5 @@
 local MiniTest = require('mini.test')
-local office_cells = dofile('tests/helpers/office_cells.lua')
+local uv_handles = dofile('tests/helpers/uv_handles.lua')
 local pty = dofile('tests/helpers/pty_recorder.lua')
 
 local eq = MiniTest.expect.equality
@@ -92,7 +92,7 @@ T['the layout’s timers for the fresh size']['are all closed once the size was 
   change
 )
   local record = pty.open_around_recorder(child, 'fresh-timers-' .. case:gsub('%W', '-'))
-  local timers_before = office_cells.open_handles(child, 'timer')
+  local timers_before = uv_handles.open_handles(child, 'timer')
   child.lua(change)
   pty.wait_for_window_size(child, record)
 
@@ -100,7 +100,7 @@ T['the layout’s timers for the fresh size']['are all closed once the size was 
     return false
   end, 20)
 
-  eq(office_cells.open_handles(child, 'timer'), timers_before)
+  eq(uv_handles.open_handles(child, 'timer'), timers_before)
 end
 
 T['the pty of Claude Code']['is not resized again once it has its window’s size'] = function()

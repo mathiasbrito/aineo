@@ -1,8 +1,8 @@
 --- The host aineo hands the office, in the composition root: everything the
---- office takes from aineo, behind one versioned table (the office entry
---- module's `aineo.office_plugin.Host`), so that the office requires no home
---- of aineo's. The office is handed it when it is made and whenever it is
---- asked something.
+--- office takes from aineo, behind one versioned table
+--- (`aineo.entry.OfficeHost`), so that the office, a plugin of its own,
+--- requires no home of aineo's. The office is handed it when it is made and
+--- whenever it is asked something.
 ---
 --- Making the host loads no home but the configuration: the cover, the
 --- transcript follower and the report tool's home are required the first time
@@ -34,9 +34,26 @@ local function random_pick(count)
   return math.random(count)
 end
 
+---@class aineo.entry.OfficeHost
+---@field api_version integer the version of the office API the host speaks
+---@field cover aineo.entry.OfficeHostCover the floating window over an area of the screen the office draws in (`aineo.cover`)
+---@field follow_transcript fun(options: aineo.transcript.FollowOptions): aineo.transcript.Follower follows a session's transcript, and those of its subagents, as Claude Code writes them, telling each signal
+---@field lua_pattern_problem fun(pattern: string): string|nil what is wrong with a Lua pattern a user or a pack writes to match a command: Lua cannot read it whole, or it repeats more than once; `nil` when nothing is
+---@field clock fun(): number the time in seconds, from any origin, that only grows
+---@field random fun(count: integer): integer a whole number from 1 to `count`, picked at random
+---@field report_tool fun(): string the name of aineo's report tool, as Claude Code calls it
+
+---@class aineo.entry.OfficeHostCover
+---@field open fun(area: aineo.layout.Area, options: aineo.cover.Options): aineo.cover.Cover opens a window over exactly the cells of `area`
+---@field close fun(cover: aineo.cover.Cover) closes the window, if it is open, and wipes its buffer
+---@field place fun(cover: aineo.cover.Cover, area: aineo.layout.Area) moves the window over exactly the cells of `area`
+---@field covers fun(cover: aineo.cover.Cover, window: integer): boolean whether `window` is the cover's own
+---@field window_under fun(cover: aineo.cover.Cover, area: aineo.layout.Area): integer|nil a window of `area` beneath the cover
+---@field area_holds fun(area: aineo.layout.Area, window: integer): boolean whether `window` lies in the cells of `area`
+
 --- The host aineo hands the office.
 ---
----@return aineo.office_plugin.Host
+---@return aineo.entry.OfficeHost
 function M.host()
   return {
     api_version = M.API_VERSION,

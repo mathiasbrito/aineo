@@ -205,6 +205,16 @@ that the autostart can run:
 { 'mathiasbrito/aineo', version = '*', lazy = false }
 ```
 
+The office (see The office) is a plugin of its own, aineo-office. To have
+both, install it beside aineo:
+
+```lua
+{ 'mathiasbrito/aineo', version = '*', lazy = false },
+{ 'mathiasbrito/aineo-office', version = '*', lazy = true },
+```
+
+lazy.nvim loads the office the first time aineo asks for it.
+
 `version = '*'` takes the newest release tag (`vX.Y.Z`). The next start of
 Neovim clones aineo by itself, and `:Lazy update` moves it to a newer release
 when one is tagged. To stay on one release, give a `tag`, such as
@@ -873,89 +883,18 @@ attaches a new tab to it, or with `claude attach <id>` outside aineo.
 
 ## The office
 
-When you leave the panes column of the layout alone for three minutes
-(`office.idle_ms`), a screensaver covers it: an office where your Claude Code
-is a jelly bean at a desk and each subagent is another, acting out what the
-session does. It types while a tool call runs, goes to the whiteboard to
-think, to the file cabinet to read, waits with a hand up when Claude Code asks
-you for permission, prints a page when it reports, goes through its papers,
-looks at the screens of its subagents and writes on the whiteboard while they
-work, and, when it has nothing to do, gets a coffee, naps on the sofa, plays
-table tennis with another idle agent and pets the cat. A mouse lives in a hole
-in the foot of the wall: it peeks out now and then and, every few minutes,
-ventures onto the floor; the cat chases it back in, and the agents near it run
-from it, even at work, and go back once it is home, the status list saying what
-they really do all the while. A subagent stays at its
-desk until it finishes, shown waiting while it says nothing; its name plate
-gives it a made-up first name and its agent type, such as `Jack · ui-expert`.
-When the office is too small for a desk each, the agents that do not fit wait
-for one away from the desks, counted as `+N more`, and take a desk as one
-frees up. `\O` or `:Aineo office` shows it at once, and the
-cursor entering the panes column closes it. A report that comes in shows as a
-card in its corner.
+The office is a screensaver for your tab's Claude Code: when you leave the
+panes column of the layout alone for three minutes (`office.idle_ms`), an
+animated office covers it, where your Claude Code is a jelly bean at a desk
+and each subagent is another, acting out what the session does. `\O` or
+`:Aineo office` shows it at once.
 
-It runs on what Claude Code already writes: the session's transcript, and the
-hook that tells the editor Claude Code is asking for permission. It calls no
-Claude, sends nothing to its terminal, makes no network request and spends no
-token. It draws two pixels to a cell, so it needs `'termguicolors'`, and
-`'ambiwidth'` left `single`. `:help aineo-office` has the details.
-
-### Office packs
-
-Everything in the office is drawn from a pack: a folder
-`aineo-office/<name>/` with `pack.lua` (a description in plain data, never
-run), `floor.txt` (the floor plan drawn as text) and `art/*.txt` (pixel art).
-Two ship with aineo, `default` and `space_station` (a starship bridge); set
-`office.pack` to a name, or to a list of names to be drawn at random each
-time, or run `:Aineo office pack <name>` to change it for this Neovim.
-`:Aineo office states` lists what a pack draws for each of the 24 states Claude
-Code can be seen in.
-
-### Make your own pack
-
-```
-:Aineo office new harbour       " copies the default pack to aineo-office/harbour/
-                                " in your Neovim configuration directory
-```
-
-1. Set `office.pack = 'harbour'` (or run `:Aineo office pack harbour`).
-2. Edit `pack.lua` and the files next to it: a colour, a piece of art in
-   `art/`, an activity, the floor plan.
-3. `:Aineo office check harbour` lists what is wrong, with file and line, in
-   the quickfix list.
-4. `:Aineo office preview harbour` plays every state in turn, then each animal
-   of the pack coming out of its hole, so you see what you changed; run it
-   again after each save.
-
-A pack can also be a few lines that lay a change over another pack
-(`based_on = 'default'`): one activity and a trigger that plays it when a
-command matches, say. `:help aineo-office-making` walks through it,
-`:help aineo-office-tiny` is a complete small pack, and
-`:help aineo-office-packs` and what follows document every field.
-
-### Sharing your pack
-
-A pack is a repository with the pack at `aineo-office/<name>/`, installed by
-your plugin manager like any plugin; aineo finds it on `'runtimepath'`. With
-lazy.nvim:
-
-```lua
-{ 'someone/aineo-office-harbour', lazy = false }
-```
-
-then `office.pack = 'harbour'`. Start from `:Aineo office new <name>`, check
-with `:Aineo office check <name>`, and add the GitHub topic `aineo-office` to
-the repository so that packs can be found by it. A pack is data only: aineo
-never runs it and reads only files inside its folder (read what else a
-repository holds before you install it: a plugin manager adds the whole
-repository to `'runtimepath'`). `:help aineo-office-sharing` has the details.
-
-Known packs:
-
-| Pack | What it is |
-|---|---|
-| `default` | the office aineo draws: beans at desks, a whiteboard, a file cabinet, a coffee machine, a printer, a sofa, a table-tennis table, a cat and a mouse in a hole in the wall; ships with aineo |
-| `space_station` | a starship bridge with crew, service bots and a starhare; ships with aineo, based on `default` |
+It is a plugin of its own, aineo-office (see Installation), with its packs,
+its own README and its own help (`:help aineo-office.txt`, once installed).
+aineo keeps the commands, `:Aineo office` and its words, the key `\O` and
+the settings, `office` in aineo's configuration. Without aineo-office,
+`:Aineo office`, its words and `\O` each say, in one line, that the office
+is not installed, and do nothing else; `:help aineo-office` has the details.
 
 ## Settings
 
@@ -1065,19 +1004,21 @@ vim.g.aineo = {
 | `write.deep_effort` | `'high'` | The effort of that Claude Code, as `claude --effort` takes it: `'low'`, `'medium'`, `'high'`, `'xhigh'` or `'max'`. `\w` passes none. |
 | `write.deep_timeout_ms` | `300000` | How long a request of `\W` may run before aineo stops its Claude Code, a whole number of milliseconds of at least 1. |
 | `office.idle_ms` | `180000` | How long the cursor stays out of the panes column before the office shows by itself, in milliseconds, a whole number of at least 1; `false` turns that off, and the office then shows only for `\O`. It needs `'termguicolors'`. See `:help aineo-config-office.idle_ms`. |
-| `office.pack` | `'default'` | The pack the office draws: a name of letters, digits, `_` and `-`, or a list of names, one picked at random each time the office shows. `'default'` and `'space_station'` ship with aineo; others are found on `'runtimepath'` under `aineo-office/<name>/`. A pack that cannot be used gives way to the default, with a warning. `:Aineo office pack <name>` replaces it for this Neovim. See `:help aineo-config-office.pack`. |
+| `office.pack` | `'default'` | The pack the office draws: a name of letters, digits, `_` and `-`, or a list of names, one picked at random each time the office shows. `'default'` and `'space_station'` ship with aineo-office; others are found on `'runtimepath'` under `aineo-office/<name>/`. A pack that cannot be used gives way to the default, with a warning. `:Aineo office pack <name>` replaces it for this Neovim. See `:help aineo-config-office.pack`. |
 | `office.pieces` | `{}` | Art files of your own that replace pieces of the pack, by piece name: `{ desk = '~/art/desk.txt' }`. A file with a problem is left out, with a warning. See `:help aineo-config-office.pieces`. |
 | `office.commands` | the four lists in the example above | How the office tells what a shell command does: `tests`, `committing`, `searching` and `reading`, each a list of matches. A match is plain words (`'make test'`, whole words), a glob (`'cat *.md'`) or `{ lua_pattern = '^make%s+test' }`, a Lua pattern that may repeat (`*`, `+`, `-`) once at most. Heredoc bodies are not read. A command is split at `&&`, `\|\|`, `;` and `\|`, and the first class any part matches names it. A class left out has no match. See `:help aineo-config-office.commands`. |
 | `mcp.read_buffers` | `true` | Whether Claude may list and read the buffers you have open with `buffers` and `buffer_read`, outside Claude Code's own `Read` permission rules; `false` turns both off. `terminal_output` reads what you share either way. See `:help aineo-config-mcp.read_buffers`. |
+
+The `office` settings are the office's, read when aineo-office is installed
+(see The office); without it, aineo takes them unchecked and nothing reads
+them.
 
 The highlight groups can be overridden in a colorscheme or with
 `:highlight`. The tab line uses `AineoTabLineSel`, `AineoTabLine` and
 `AineoTabLineFill`. The Report uses `AineoReportTime`,
 `AineoReportStarted`, `AineoReportProgress`, `AineoReportBlocked`,
 `AineoReportDone`, `AineoReportFailed`, `AineoReportStatusBold`,
-`AineoReportLink`, `AineoReportPath` and `AineoReportDay`. The office's report cards
-use `AineoOfficeCardDone`, `AineoOfficeCardProgress`, `AineoOfficeCardProblem` and
-`AineoOfficeCardMore`. The changes pane uses the
+`AineoReportLink`, `AineoReportPath` and `AineoReportDay`. The changes pane uses the
 `AineoChanges*` groups. `:help aineo` lists each with its default.
 
 ## The activity indicator and tmux
@@ -1117,7 +1058,8 @@ version may change the title.
 key is named), whether `claude` runs, whether its agent view is off in aineo's
 tabs, the shell, the server socket, the prefix
 mappings, the tab line, the activity indicator, the picker `\f` uses, how code
-is explained and written, the office packs found and why the autostart did or
+is explained and written, the office (whether aineo-office is installed and,
+when it is, its packs found) and why the autostart did or
 did not run.
 It starts no Claude session and opens no layout; the one command it runs is
 `claude.cmd` with `--version` appended.
@@ -1126,7 +1068,7 @@ It starts no Claude session and opens no layout; the one command it runs is
 
 `:help aineo` is the reference: the layout, every command and mapping, the
 Report, Send, the changes pane, the run pane, tabs, sessions, finding a file,
-explaining code, the office and its packs, the autostart and the limits.
+explaining code, the office's commands, the autostart and the limits.
 
 ## Development
 
@@ -1147,3 +1089,7 @@ it, clone it into the git-ignored `knowledge-vault/` at the checkout's root:
 ```
 git clone https://github.com/mathiasbrito/aineo-knowledge.git knowledge-vault
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
