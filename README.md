@@ -1089,3 +1089,7 @@ it, clone it into the git-ignored `knowledge-vault/` at the checkout's root:
 ```
 git clone https://github.com/mathiasbrito/aineo-knowledge.git knowledge-vault
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
