@@ -55,6 +55,7 @@ function M.make_office(child, settings_source, more_options_source)
     end
     local settings = loadstring('return ' .. settings_source)()
     _G.office = require('aineo.office').new_office(vim.tbl_extend('force', {
+      host = require('aineo.entry').office_host(),
       right_side = function()
         return require('aineo.layout').right_column_area()
       end,

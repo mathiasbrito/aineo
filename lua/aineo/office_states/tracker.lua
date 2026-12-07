@@ -13,6 +13,7 @@ local M = {}
 ---@class aineo.office_states.TrackerOptions
 ---@field report_tool? string the name of aineo's report tool, as Claude Code calls it (`mcp__<server>__<tool>`); none when the office is told of none
 ---@field commands? aineo.office_states.CommandClasses the classes of shell commands (`office.commands`); none when the office is told of none, and every command is then a command run
+---@field lua_pattern_problem fun(pattern: string): string|nil what is wrong with a Lua pattern of a match of the commands or the triggers, `nil` when nothing is (the host's, `aineo.office_plugin.Host`); a pattern it finds a problem with matches nothing
 ---@field triggers? aineo.office_states.Trigger[] the pack's triggers, tried in order whenever a tool call starts; none when the pack has none
 ---@field clock? fun(): number the time in seconds, on a clock that only grows, which limits the triggers of one call to 20 ms; none, and they are not limited
 ---@field on_slow_triggers? fun() called, once, when the triggers of a call were given up for taking too long
@@ -138,14 +139,16 @@ end
 --- (`agent_type`, on `subagent_started` or `subagent_typed`); naming it
 --- changes nothing else of the subagent.
 ---
----@param options? aineo.office_states.TrackerOptions
+---@param options aineo.office_states.TrackerOptions
 ---@return aineo.office_states.Tracker tracker
 function M.new_tracker(options)
-  options = options or {}
+  vim.validate('options', options, 'table')
+  vim.validate('options.lua_pattern_problem', options.lua_pattern_problem, 'function')
   ---@type aineo.office_states.Settings
   local settings = {
     report_tool = options.report_tool,
     commands = options.commands,
+    lua_pattern_problem = options.lua_pattern_problem,
     triggers = options.triggers,
     trigger_budget = options.clock and {
       clock = options.clock,

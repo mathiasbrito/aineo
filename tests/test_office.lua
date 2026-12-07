@@ -68,6 +68,7 @@ local function open_office(path, pack_folders, more_options)
       table.insert(_G.told, { message = message, level = level })
     end
     _G.office = require('aineo.office').new_office(vim.tbl_extend('force', {
+      host = require('aineo.entry').office_host(),
       right_side = function()
         return require('aineo.layout').right_column_area()
       end,
@@ -143,6 +144,29 @@ T['showing the office']['opens a window over exactly the cells of the right colu
   local config = child.lua_get([[vim.api.nvim_win_get_config(...)]], { office_window() })
   eq({ row = config.row, col = config.col, width = config.width, height = config.height }, area)
   eq(config.relative, 'editor')
+end
+
+--- The source of the office's options with the host aineo hands it, whose
+--- cover counts the windows it opens in `_G.covers_opened`.
+local HOST_COUNTING_COVERS = [[{
+  host = (function()
+    local host = require('aineo.entry').office_host()
+    local open = host.cover.open
+    _G.covers_opened = 0
+    host.cover.open = function(...)
+      _G.covers_opened = _G.covers_opened + 1
+      return open(...)
+    end
+    return host
+  end)(),
+}]]
+
+T['showing the office']['opens its window through the cover of the host it is handed'] = function()
+  open_office(nil, nil, HOST_COUNTING_COVERS)
+
+  child.lua([[_G.office.show_now()]])
+
+  eq(child.lua_get([[_G.covers_opened]]), 1)
 end
 
 T['showing the office']['follows the right column to where it is now, not where it was'] = function()
@@ -290,6 +314,7 @@ end
 T['showing the office']['says there is no right side to cover, and opens nothing'] = function()
   open_office()
   child.lua([[_G.office = require('aineo.office').new_office({
+    host = require('aineo.entry').office_host(),
     right_side = function() return nil end,
     pack_folders = function() return {} end,
     clock = function() return 0 end,
@@ -306,6 +331,7 @@ end
 T['showing the office']['says why the pack cannot be loaded, and opens nothing'] = function()
   open_office()
   child.lua([[_G.office = require('aineo.office').new_office({
+    host = require('aineo.entry').office_host(),
     right_side = function() return require('aineo.layout').right_column_area() end,
     pack_folders = function() return {} end,
     clock = function() return 0 end,

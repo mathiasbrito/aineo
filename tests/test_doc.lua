@@ -295,7 +295,7 @@ local TAGS_THE_PLUGIN_DEFINES = [[
       end
     end
   end
-  add_settings('', require('aineo.config').resolve_config(nil, nil))
+  add_settings('', require('aineo.config').resolve_config(nil, nil, require('aineo.entry').office_settings()))
   table.sort(tags)
   return vim.fn.uniq(tags)
 ]]

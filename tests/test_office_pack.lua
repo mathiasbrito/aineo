@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The directory the packs of one case are written in, emptied.
 ---
@@ -19,7 +20,13 @@ end
 ---@param folders string[]
 ---@return aineo.office_pack.Pack|nil pack
 local function load_pack(name, folders)
-  return (office_pack.load({ name = name, folders = folders }))
+  return (
+    office_pack.load({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = name,
+      folders = folders,
+    })
+  )
 end
 
 --- What is wrong with the pack `name` in the `aineo-office` folders `folders`,
@@ -30,7 +37,13 @@ end
 ---@return table[]
 local function problems_of(name, folders)
   local told = {}
-  for _, problem in ipairs(office_pack.check({ name = name, folders = folders })) do
+  for _, problem in
+    ipairs(office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = name,
+      folders = folders,
+    }))
+  do
     table.insert(told, { problem.file, problem.line, problem.message })
   end
   return told

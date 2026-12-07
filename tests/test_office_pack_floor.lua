@@ -5,6 +5,7 @@ local eq = MiniTest.expect.equality
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The directory the packs of one case are written in, emptied.
 ---
@@ -26,7 +27,11 @@ end
 ---@param plan_text string
 ---@return aineo.office_pack.Floor
 local function floor_of(plan_text)
-  local pack = office_pack.load({ name = 'small', folders = { pack_with_plan(plan_text) } })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { pack_with_plan(plan_text) },
+  })
   return pack.floor
 end
 
@@ -35,7 +40,11 @@ end
 ---@param plan_text string
 ---@return table[]
 local function plan_problems(plan_text)
-  local problems = office_pack.check({ name = 'small', folders = { pack_with_plan(plan_text) } })
+  local problems = office_pack.check({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { pack_with_plan(plan_text) },
+  })
   local told = {}
   for _, problem in ipairs(problems) do
     assert(problem.file == 'floor.txt', 'a problem in another file: ' .. problem.file)

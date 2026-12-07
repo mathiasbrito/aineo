@@ -6,6 +6,7 @@ local bounded = dofile('tests/helpers/bounded.lua')
 local fixture = dofile('tests/helpers/fixture.lua')
 local files = dofile('tests/helpers/office_pack_files.lua')
 local office_pack = require('aineo.office_pack')
+local office_host = dofile('tests/helpers/office_host.lua')
 
 --- The states the tests' packs are checked against.
 local STATE_NAMES = { 'standing', 'working', 'resting', 'idle' }
@@ -18,7 +19,12 @@ local STATE_NAMES = { 'standing', 'working', 'resting', 'idle' }
 local function problems_of(name, folder)
   local told = {}
   for _, problem in
-    ipairs(office_pack.check({ name = name, folders = { folder }, state_names = STATE_NAMES }))
+    ipairs(office_pack.check({
+      lua_pattern_problem = office_host.host().lua_pattern_problem,
+      name = name,
+      folders = { folder },
+      state_names = STATE_NAMES,
+    }))
   do
     table.insert(told, { problem.file, problem.line, problem.message })
   end
@@ -45,6 +51,7 @@ T['a pack’s name']['is letters, digits, _ and -, and nothing that leads to ano
   files.write_pack(vim.fs.joinpath(root, 'outside'), 'evil')
 
   local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = name,
     folders = { folder },
     state_names = STATE_NAMES,
@@ -61,6 +68,7 @@ T['a pack’s name']['in based_on is told at its line, and the pack it names is 
   local folder = files.write_pack(root, 'small', { ['pack.lua'] = text })
 
   local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
     name = 'small',
     folders = { folder },
     state_names = STATE_NAMES,
@@ -93,7 +101,12 @@ T['a file of a pack']['a link to a file of the pack’s folder is read'] = funct
   local art = vim.fs.joinpath(folder, 'small', 'art')
   assert(vim.uv.fs_symlink(vim.fs.joinpath(art, 'person.txt'), vim.fs.joinpath(art, 'copy.txt')))
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(pack.pieces.copy.frames, pack.pieces.person.frames)
 end
@@ -106,7 +119,12 @@ T['a file of a pack']['a link to a file outside the pack’s folder is told, and
   local link = vim.fs.joinpath(folder, 'small', 'art', 'copy.txt')
   assert(vim.uv.fs_symlink(outside, link))
 
-  local pack = office_pack.load({ name = 'small', folders = { folder }, state_names = STATE_NAMES })
+  local pack = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { folder },
+    state_names = STATE_NAMES,
+  })
 
   eq(problems_of('small', folder), {
     { 'art/copy.txt', nil, 'the file lies outside the pack’s folder' },
@@ -129,7 +147,7 @@ T['a file of a pack']['that is a FIFO is told once and never opened'] = function
     local files = dofile('tests/helpers/office_pack_files.lua')
     local folder = files.write_pack(%q, 'small')
     vim.system({ 'mkfifo', folder .. '/small/art/pipe.txt' }):wait()
-    local problems = require('aineo.office_pack').check({
+    local problems = require('aineo.office_pack').check({ lua_pattern_problem = require('aineo.entry').office_host().lua_pattern_problem, 
       name = 'small',
       folders = { folder },
       state_names = { 'standing', 'working', 'resting', 'idle' },
@@ -164,8 +182,12 @@ T['finding packs']['loads a pack whose folder is a link'] = function()
   vim.fn.mkdir(linked, 'p')
   assert(vim.uv.fs_symlink(vim.fs.joinpath(folder, 'small'), vim.fs.joinpath(linked, 'small')))
 
-  local pack, problems =
-    office_pack.load({ name = 'small', folders = { linked }, state_names = STATE_NAMES })
+  local pack, problems = office_pack.load({
+    lua_pattern_problem = office_host.host().lua_pattern_problem,
+    name = 'small',
+    folders = { linked },
+    state_names = STATE_NAMES,
+  })
 
   eq(problems, {})
   eq(pack.name, 'small')

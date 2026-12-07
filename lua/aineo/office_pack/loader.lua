@@ -83,12 +83,14 @@ local CHARACTER_COLOUR_NAMES = { 'agent', 'agent_light', 'agent_shade', 'agent_b
 ---@field folders string[] the folders that hold packs, searched in order
 ---@field replaced_pieces? table<string, string> art files of the user's own, by the name of the piece each replaces
 ---@field state_names? string[] the states a pack may map; the office's vocabulary when not given
+---@field lua_pattern_problem fun(pattern: string): string|nil what is wrong with a Lua pattern of the pack's triggers, `nil` when nothing is (the host's, `aineo.office_plugin.Host`); it is no part of what keeps a load, so the same check is handed each time
 
 ---@class aineo.office_pack.Reading
 ---@field folders string[]
 ---@field problems aineo.office_pack.Problems
 ---@field state_names string[]
 ---@field files aineo.office_pack.FileSession
+---@field lua_pattern_problem fun(pattern: string): string|nil
 
 ---@class aineo.office_pack.Build
 ---@field data table the pack's description
@@ -537,7 +539,12 @@ function resolve_pack(name, reading, chain)
     data = data,
     directory = directory,
     base = base,
-    context = { report = report, lines = lines, known = {} },
+    context = {
+      report = report,
+      lines = lines,
+      known = {},
+      lua_pattern_problem = reading.lua_pattern_problem,
+    },
     reporter_for = reporter_for,
     files = reading.files,
   }
@@ -609,7 +616,9 @@ local function reading_of(options)
   vim.validate('options.folders', options.folders, 'table')
   vim.validate('options.replaced_pieces', options.replaced_pieces, 'table', true)
   vim.validate('options.state_names', options.state_names, 'table', true)
+  vim.validate('options.lua_pattern_problem', options.lua_pattern_problem, 'function')
   return {
+    lua_pattern_problem = options.lua_pattern_problem,
     folders = options.folders,
     problems = problems_module.new_problems(),
     state_names = options.state_names or states.names(),
