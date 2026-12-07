@@ -1,6 +1,5 @@
 local MiniTest = require('mini.test')
 local layout = dofile('tests/helpers/layout.lua')
-local office_child = dofile('tests/helpers/office_child.lua')
 
 local eq = MiniTest.expect.equality
 
@@ -12,6 +11,23 @@ local T = MiniTest.new_set({ hooks = { post_once = child.stop } })
 --- 80 cells or more.
 local WIDE_COLUMNS = 180
 
+--- Starts `child` 160 columns by 40 lines, with true colours as a terminal
+--- gives them, and aineo's layout open around the stand-ins, the cursor in
+--- the layout's Claude window.
+---
+---@return { claude: integer, report: integer, input: integer } buffers
+local function open_layout()
+  layout.start(child)
+  child.o.columns = 160
+  child.o.lines = 40
+  child.o.termguicolors = true
+  local buffers = layout.stand_ins(child)
+  layout.open(child, layout.arrangement(buffers))
+  buffers.input = layout.input_buffer(child)
+  layout.enter_window_showing(child, buffers.claude)
+  return buffers
+end
+
 --- Starts the child with aineo's layout open, a cheatsheet of two groups over
 --- its right column as `_G.sheet`, and the cursor in the layout's Claude
 --- window. What the cheatsheet tells the user is `_G.told`; setting
@@ -19,7 +35,7 @@ local WIDE_COLUMNS = 180
 ---
 ---@return table buffers the layout's `claude`, `report` and `input` buffers
 local function open_sheet()
-  local buffers = office_child.open_layout(child)
+  local buffers = open_layout()
   child.o.columns = WIDE_COLUMNS
   child.lua([[
     _G.told = {}

@@ -3,9 +3,7 @@ local claude_session = dofile('tests/helpers/claude_session.lua')
 local entry = dofile('tests/helpers/entry.lua')
 local entry_tabs = dofile('tests/helpers/entry_tabs.lua')
 local fake_transcript = dofile('tests/helpers/fake_transcript.lua')
-local office_cells = dofile('tests/helpers/office_cells.lua')
-local office_child = dofile('tests/helpers/office_child.lua')
-local stand_in = dofile('tests/helpers/office_stand_in.lua')
+local office_stub = dofile('tests/helpers/office_stub.lua')
 
 local eq = MiniTest.expect.equality
 
@@ -81,118 +79,45 @@ end
 --- The recorded turn, whose first five lines end with a call that runs.
 local RECORDED_TURN = fake_transcript.lines_of('turn-with-a-command-2.1.308.jsonl')
 
---- Writes `lines` as the transcript of the session the child's Claude Code
---- runs, where Claude Code keeps it.
----
----@param lines string[]
-local function write_transcript(lines)
-  local session = child.lua_get([[require('aineo.claude').session_id()]])
-  local directory = child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]])
-  local path = vim.fs.joinpath(directory, 'projects', 'office-life', session .. '.jsonl')
-  vim.fn.mkdir(vim.fs.dirname(path), 'p')
-  fake_transcript.append(path, lines)
-end
-
---- Whether the office shows.
----
----@return boolean
-local function shows()
-  return office_cells.window(child) ~= vim.NIL
-end
-
 T['the office of a tab'] = MiniTest.new_set()
 
 T['the office of a tab']['is made as the tab opens, with the settings of the configuration'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
 
   open_layout('office-life-made', { office = { idle_ms = 9000 } })
 
-  eq(stand_in.told(child).made, 1)
-  eq(stand_in.told(child).settings.idle_ms, 9000)
+  eq(office_stub.told(child).made, 1)
+  eq(office_stub.told(child).settings.idle_ms, 9000)
 end
 
 T['the office of a tab']['counts 180000 milliseconds of idleness unless the configuration says otherwise'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
 
   open_layout('office-life-default')
 
-  eq(stand_in.told(child).settings.idle_ms, 180000)
+  eq(office_stub.told(child).settings.idle_ms, 180000)
 end
 
 T['the office of a tab']['counts no idleness when the configuration says false'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
 
   open_layout('office-life-off', { office = { idle_ms = false } })
 
-  eq(stand_in.told(child).settings.idle_ms, false)
+  eq(office_stub.told(child).settings.idle_ms, false)
 end
 
 T['the office of a tab']['is let go when the tab closes'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
   open_layout('office-life-closing')
   child.cmd('Aineo tab new')
-  eq(stand_in.told(child).made, 2)
+  eq(office_stub.told(child).made, 2)
 
   child.cmd('Aineo tab close')
 
-  eq(stand_in.told(child).let_go, 1)
+  eq(office_stub.told(child).let_go, 1)
 end
 
-T['the office of a tab']['shows by itself once the cursor has stayed out of the right side'] = function()
-  open_layout('office-life-idle', { office = { idle_ms = 300 } })
-
-  office_child.enter_the_left_window(child)
-
-  eq(
-    vim.wait(PATIENCE_MS, function()
-      return shows()
-    end, 20),
-    true
-  )
-end
-
-T['the office of a tab']['that shows by itself acts out what the session does, as the one shown on request does'] = function()
-  open_layout('office-life-idle-follows', { office = { idle_ms = 300 } })
-  write_transcript(vim.list_slice(RECORDED_TURN, 1, 5))
-
-  office_child.enter_the_left_window(child)
-  vim.wait(PATIENCE_MS, shows, 20)
-
-  eq(
-    vim.wait(PATIENCE_MS, function()
-      return office_cells.is_at(child, 'file_cabinet')
-    end, 20),
-    true
-  )
-end
-
-T['the office of a tab']['does not show by itself when the configuration says false'] = function()
-  open_layout('office-life-never', { office = { idle_ms = false } })
-
-  office_child.enter_the_left_window(child)
-  vim.wait(800)
-
-  eq(shows(), false)
-end
-
-T['the office of a tab']['loads none of the office’s engine until the office first shows'] = function()
-  open_layout('office-life-lazy')
-
-  local before =
-    child.lua_get([[vim.tbl_filter(function(name) return package.loaded[name] ~= nil end, {
-      'aineo.office', 'aineo.office_scene', 'aineo.office_states', 'aineo.office_pack',
-    })]])
-  entry.command(child, 'Aineo office')
-  local after =
-    child.lua_get([[vim.tbl_filter(function(name) return package.loaded[name] ~= nil end, {
-      'aineo.office_scene', 'aineo.office_states', 'aineo.office_pack',
-    })]])
-
-  eq(before, { 'aineo.office' })
-  eq(after, { 'aineo.office_scene', 'aineo.office_states', 'aineo.office_pack' })
-end
-
---- The session the child's tab runs, as `write_transcript()` names its file.
+--- The session the child's tab runs.
 ---
 ---@return string
 local function tab_session()
@@ -232,22 +157,6 @@ local function switch_session_to(new)
   end, 20)
 end
 
---- How long a wait for the main agent to reach the file cabinet after a
---- switch of session may last, in milliseconds: an office that shows has the
---- new session's main agent walk in first, for 4 seconds, the old session
---- having ended with the switch.
-local SWITCH_PATIENCE_MS = 10000
-
---- Whether the main agent goes to the file cabinet, as it does for a call
---- that reads, waiting for it.
----
----@return boolean
-local function goes_to_the_cabinet()
-  return vim.wait(SWITCH_PATIENCE_MS, function()
-    return office_cells.is_at(child, 'file_cabinet')
-  end, 20)
-end
-
 --- A session of the form Claude Code gives that a case's tab switches to,
 --- one for each case: the session a start last followed is kept for the
 --- folder, and the cases share the folder's state.
@@ -260,65 +169,130 @@ end
 
 T['a switch of the tab’s session'] = MiniTest.new_set()
 
-T['a switch of the tab’s session']['has the office that shows act out the new session’s transcript'] = function()
+T['a switch of the tab’s session']['has the tab hand the office the new session’s transcript'] = function()
   local switched_to = session_numbered(1)
+  office_stub.install(child)
   open_layout('office-life-switch')
-  write_transcript_of(tab_session(), vim.list_slice(RECORDED_TURN, 6, 10))
-  write_transcript_of(switched_to, vim.list_slice(RECORDED_TURN, 1, 5))
-  entry.command(child, 'Aineo office')
-  eq(office_cells.is_on_the_sofa(child), true)
+  local path = write_transcript_of(switched_to, vim.list_slice(RECORDED_TURN, 1, 5))
 
   switch_session_to(switched_to)
 
-  eq(goes_to_the_cabinet(), true)
+  eq(office_stub.transcript_asked(child), path)
 end
 
-T['a switch of the tab’s session']['has the office that is hidden follow the new session’s transcript when it shows'] = function()
-  local switched_to = session_numbered(2)
-  open_layout('office-life-switch-hidden')
-  write_transcript_of(tab_session(), vim.list_slice(RECORDED_TURN, 6, 10))
-  write_transcript_of(switched_to, vim.list_slice(RECORDED_TURN, 1, 5))
-
-  switch_session_to(switched_to)
-  entry.command(child, 'Aineo office')
-
-  eq(goes_to_the_cabinet(), true)
+--- The folder Claude Code names after `working_directory`: every character
+--- of its path but a letter or a digit becomes a dash.
+---
+---@param working_directory string
+---@return string
+local function folder_named_after(working_directory)
+  return (vim.fn.substitute(working_directory, '[^[:alnum:]]', '-', 'g'))
 end
 
-T['a switch of the tab’s session']['has the office follow the transcript a hook names for the new session afterwards'] = function()
-  local switched_to = session_numbered(3)
-  open_layout('office-life-switch-hook')
-  local named = write_transcript_of('named-elsewhere', vim.list_slice(RECORDED_TURN, 1, 5))
-  entry.command(child, 'Aineo office')
-  switch_session_to(switched_to)
+--- The path of the transcript of `session` in the folder `folder` of the
+--- child's Claude Code projects.
+---
+---@param folder string
+---@param session string
+---@return string
+local function projects_path(folder, session)
+  local directory = child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]])
+  return vim.fs.joinpath(directory, 'projects', folder, session .. '.jsonl')
+end
 
-  child.lua(
-    [[
-      local claude = require('aineo.claude')
-      claude.receive_session_event('SessionStart', ..., 'resume', claude.start_token(), nil, nil, select(2, ...))
-    ]],
-    { switched_to, named }
+--- Removes the transcripts earlier cases wrote under the child's Claude
+--- configuration directory: the fake Claude Code names its session the same
+--- in every case, so an earlier case's file is this session's.
+local function forget_earlier_transcripts()
+  local directory = child.lua_get([[vim.env.CLAUDE_CONFIG_DIR]])
+  vim.fn.delete(vim.fs.joinpath(directory, 'projects'), 'rf')
+end
+
+T['the transcript the tab hands the office'] = MiniTest.new_set({
+  hooks = {
+    pre_case = function()
+      office_stub.install(child)
+    end,
+  },
+})
+
+T['the transcript the tab hands the office']['is in the folder named after the working directory while none exists'] = function()
+  open_layout('office-life-folder')
+  forget_earlier_transcripts()
+
+  eq(
+    office_stub.transcript_asked(child),
+    projects_path(folder_named_after(child.lua_get([[vim.fn.getcwd()]])), tab_session())
   )
+end
 
-  eq(goes_to_the_cabinet(), true)
+T['the transcript the tab hands the office']['is the session’s file that exists in any folder, not the path the folder rule names'] = function()
+  open_layout('office-life-existing')
+  forget_earlier_transcripts()
+  local existing = projects_path('elsewhere', tab_session())
+  fake_transcript.append(existing, RECORDED_TURN)
+
+  eq(office_stub.transcript_asked(child), existing)
+end
+
+T['the transcript the tab hands the office']['is not a named pipe named as the session’s file elsewhere'] = function()
+  open_layout('office-life-pipe')
+  forget_earlier_transcripts()
+  local pipe = projects_path('any-folder', tab_session())
+  vim.fn.mkdir(vim.fs.dirname(pipe), 'p')
+  vim.system({ 'mkfifo', pipe }):wait()
+
+  eq(
+    office_stub.transcript_asked(child),
+    projects_path(folder_named_after(child.lua_get([[vim.fn.getcwd()]])), tab_session())
+  )
+end
+
+T['the transcript the tab hands the office']['names the session’s folder with a dash for each character, not each byte'] = function()
+  open_layout('office-life-folder-rule')
+  forget_earlier_transcripts()
+
+  child.lua([[require('aineo.entry.places').kept_places().working_directory = '/tmp/joão x']])
+
+  eq(office_stub.transcript_asked(child), projects_path('-tmp-jo-o-x', tab_session()))
+end
+
+T['the transcript the tab hands the office']['is none for a session id with a path in it'] = function()
+  open_layout('office-life-traversal')
+  forget_earlier_transcripts()
+
+  child.lua([[
+    local tab = {
+      homes = { layout = { right_column_area = require('aineo.layout').right_column_area } },
+      session_id = function()
+        return '../escape'
+      end,
+      panes_session = function()
+        return nil
+      end,
+    }
+    require('aineo.entry.office').show(tab)
+  ]])
+
+  eq(office_stub.transcript_asked(child), nil)
 end
 
 T['a report'] = MiniTest.new_set()
 
 T['a report']['reaches the office of the tab whose Report took it'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
   open_layout('office-life-report')
 
   deliver_report('done', 'tagged')
 
   eq(
-    stand_in.told(child).reports,
+    office_stub.told(child).reports,
     { { status = 'done', summary = 'tagged', task = 'Tag the release' } }
   )
 end
 
 T['a report']['reaches no office when the Report does not take it'] = function()
-  stand_in.install(child)
+  office_stub.install(child)
   open_layout('office-life-report-untaken')
 
   child.lua([[require('aineo.report').receive_session_report(
@@ -327,28 +301,7 @@ T['a report']['reaches no office when the Report does not take it'] = function()
     { start_token = 'no-such-token' }
   )]])
 
-  eq(stand_in.told(child).reports, {})
-end
-
-T['a report']['draws a card in the office that shows, which stays open'] = function()
-  open_layout('office-life-card')
-  office_child.enter_the_left_window(child)
-  entry.command(child, 'Aineo office')
-
-  deliver_report('blocked', 'needs a decision')
-
-  eq(
-    vim.wait(PATIENCE_MS, function()
-      return child
-        .lua_get(
-          [[table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(...), 0, -1, false), '\n')]],
-          { office_cells.window(child) }
-        )
-        :find('blocked · needs a decision', 1, true) ~= nil
-    end, 20),
-    true
-  )
-  eq(shows(), true)
+  eq(office_stub.told(child).reports, {})
 end
 
 return T

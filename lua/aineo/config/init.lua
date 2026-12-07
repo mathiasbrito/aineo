@@ -185,6 +185,13 @@ local OLD_NAME_OF_PANEL_NUMBERS = 'explorer.numbers'
 --- (`resolve_config()`'s `office_settings`).
 local OFFICE_SECTION = 'office'
 
+--- A setting of the office, as the office's entry module gives it.
+---@class aineo.config.OfficeSetting
+---@field name string the setting's full name in aineo's configuration, such as `office.pack`
+---@field default any its value when no source gives one
+---@field validator fun(value: any): boolean, string|nil the check its value must pass (`vim.validate`'s validator)
+---@field expected string the words that describe what it expects
+
 --- aineo's settings, each named by its path in `vim.g.aineo`, with its
 --- default and the check its value must pass (`vim.validate`'s validator and,
 --- for a function, the words that describe what it expects). A setting
@@ -420,7 +427,7 @@ end
 --- (`SETTINGS`), and those of the office aineo does not place after aineo's
 --- own; without the office's settings, aineo's own alone.
 ---
----@param office_settings? aineo.office_plugin.Setting[]
+---@param office_settings? aineo.config.OfficeSetting[]
 ---@return { name: string, default: any, validator: any, expected?: string }[]
 local function settings_with(office_settings)
   local unplaced = {}
@@ -450,7 +457,7 @@ end
 --- that is no table as it is.
 ---
 ---@param source any
----@param office_settings? aineo.office_plugin.Setting[]
+---@param office_settings? aineo.config.OfficeSetting[]
 ---@return any
 local function as_read(source, office_settings)
   if office_settings or type(source) ~= 'table' or source[OFFICE_SECTION] == nil then
@@ -639,7 +646,7 @@ end
 ---
 ---@param global_settings? table the value of `vim.g.aineo`
 ---@param setup_options? table the options `require('aineo').setup()` recorded
----@param office_settings? aineo.office_plugin.Setting[] the office's settings (`aineo.office_plugin`'s `settings()`)
+---@param office_settings? aineo.config.OfficeSetting[] the office's settings (the office entry module's `settings()`)
 ---@return table config every setting, shaped as `vim.g.aineo`
 ---@return string[] unknown_keys the full paths of the keys no setting knows, each once, sorted
 function M.resolve_config(global_settings, setup_options, office_settings)

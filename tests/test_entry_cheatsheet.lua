@@ -64,17 +64,6 @@ local function sheet_window()
   end)()]])
 end
 
---- The window of the office in the child, `nil` when none shows.
----
----@return integer|nil
-local function office_window()
-  return child.lua_get([[(function()
-    return vim.iter(vim.api.nvim_tabpage_list_wins(0)):find(function(window)
-      return vim.bo[vim.api.nvim_win_get_buf(window)].filetype == 'aineo-office'
-    end)
-  end)()]])
-end
-
 --- The text of the cheatsheet in the child, its lines joined by newlines.
 ---
 ---@return string
@@ -515,41 +504,6 @@ T['the keys on the sheet']['of the changes pane leave out the key that edits a f
   local text = sheet_text()
   eq(shows_row(text, '<S-CR>', 'edit t'), true)
   eq(select(2, text:gsub('edit the file in its working tree', '')), 1)
-end
-
-T['the cheatsheet and the office'] = MiniTest.new_set()
-
-T['the cheatsheet and the office']['close the office when the cheatsheet opens'] = function()
-  open_layout('cheatsheet-closes-office')
-  entry.command(child, 'Aineo office')
-  eq(office_window() ~= vim.NIL, true)
-
-  entry.press(child, '\\?')
-
-  eq(sheet_window() ~= vim.NIL, true)
-  eq(office_window(), vim.NIL)
-end
-
-T['the cheatsheet and the office']['close the cheatsheet when the office opens'] = function()
-  open_layout('cheatsheet-closed-by-office')
-  entry.press(child, '\\?')
-
-  entry.command(child, 'Aineo office')
-
-  eq(sheet_has_closed(), true)
-  eq(office_window() ~= vim.NIL, true)
-end
-
-T['the cheatsheet and the office']['keep the office from showing by itself over an open cheatsheet'] = function()
-  open_layout('cheatsheet-idle', { office = { idle_ms = 100 } })
-  entry.press(child, '\\?')
-
-  local office_showed = vim.wait(600, function()
-    return office_window() ~= vim.NIL
-  end, 50)
-
-  eq(office_showed, false)
-  eq(sheet_window() ~= vim.NIL, true)
 end
 
 return T
