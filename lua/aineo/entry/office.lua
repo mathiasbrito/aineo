@@ -21,8 +21,23 @@ local settings = require('aineo.entry.settings')
 
 local M = {}
 
+--- The office of one tab, as the office's entry module makes it
+--- (`new_office()`): what aineo tells it and asks of it.
+---@class aineo.entry.Office
+---@field permission_wait fun(agent: string) the agent, `main` or a subagent's id, waits for the user to answer a permission prompt
+---@field report_arrived fun(report: table) a report the tab's Report took
+---@field session_changed fun() the session the office acts out is another now
+---@field session_ended fun() the session the office acts out has ended
+---@field session_started fun() the session the office acts out has started again after it ended
+---@field follows_session fun(session: string): boolean whether `session` is one of the sessions of the chain the office followed last
+---@field show_now fun() shows the office over the panes column at once
+---@field preview fun(pack?: string) shows the pack, or the one the settings name, acting out every state in turn
+---@field reload fun() shows the office again with what the settings name now, when it shows
+---@field reset fun() shows the office as if the session began now
+---@field let_go fun() closes the office and stops everything it holds
+
 --- The office of each tab that has one, by the tab.
----@type table<aineo.entry.Tab, aineo.office.Office>
+---@type table<aineo.entry.Tab, aineo.entry.Office>
 local offices = setmetatable({}, { __mode = 'k' })
 
 --- The transcript path each tab's `SessionStart` hooks named, by the tab and
@@ -134,7 +149,7 @@ end
 --- the error naming the setting that is wrong. Asked only while the office is
 --- installed, which gives them.
 ---
----@return aineo.office.Settings
+---@return table the `office` section of the resolved configuration
 function M.settings()
   local office_settings = settings.resolved().office
   if chosen_pack then
@@ -180,7 +195,7 @@ end
 ---
 ---@param tab aineo.entry.Tab
 ---@param find fun(): table|nil the locator's `find()`, which says nothing, or `find_or_tell()`, which tells the user why there is no office (`aineo.entry.office_locator`)
----@return aineo.office.Office|nil
+---@return aineo.entry.Office|nil
 local function office_found_by(tab, find)
   if not offices[tab] then
     local office = find()
@@ -200,7 +215,7 @@ end
 --- office is not installed or cannot be used.
 ---
 ---@param tab aineo.entry.Tab
----@return aineo.office.Office|nil
+---@return aineo.entry.Office|nil
 local function office_of(tab)
   return office_found_by(tab, office_locator.find)
 end
@@ -209,7 +224,7 @@ end
 --- or cannot be used, the user is told why in one line and `nil` is returned.
 ---
 ---@param tab aineo.entry.Tab
----@return aineo.office.Office|nil
+---@return aineo.entry.Office|nil
 local function office_or_tell(tab)
   return office_found_by(tab, office_locator.find_or_tell)
 end
@@ -292,7 +307,7 @@ end
 
 --- Tells the office `tab` has, if it has one, that the session the tab shows
 --- is another now (its panes follow another, a claim included): the office
---- acts out the transcript the tab names from then on (`aineo.office`'s `session_changed()`).
+--- acts out the transcript the tab names from then on (the office's `session_changed()`).
 ---
 ---@param tab aineo.entry.Tab
 function M.session_changed(tab)
@@ -315,7 +330,7 @@ end
 
 --- Tells the office `tab` has, if it has one, that the session `session_id`
 --- ended, when it is the session the tab shows: the office's main agent
---- leaves (`aineo.office`'s `session_ended()`).
+--- leaves (the office's `session_ended()`).
 ---
 ---@param tab aineo.entry.Tab
 ---@param session_id string
@@ -328,7 +343,7 @@ end
 
 --- Tells the office `tab` has, if it has one, that the session `session_id`
 --- started, when it is the session the tab shows: after an end, the
---- office's main agent walks in (`aineo.office`'s `session_started()`).
+--- office's main agent walks in (the office's `session_started()`).
 ---
 ---@param tab aineo.entry.Tab
 ---@param session_id string

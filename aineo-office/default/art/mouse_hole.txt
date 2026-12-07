@@ -1,8 +1,0 @@
-about: An arched hole in the foot of the wall, dark inside, where the mouse lives.
-colours: S = shadow
-anchor: 0, 3
----
-.SSS.
-SSSSS
-SSSSS
-SSSSS

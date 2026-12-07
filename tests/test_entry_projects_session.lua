@@ -4,7 +4,7 @@ local entry = dofile('tests/helpers/entry.lua')
 local fixture = dofile('tests/helpers/fixture.lua')
 local git_repo = dofile('tests/helpers/git_repo.lua')
 local fake_transcript = dofile('tests/helpers/fake_transcript.lua')
-local office_cells = dofile('tests/helpers/office_cells.lua')
+local uv_handles = dofile('tests/helpers/uv_handles.lua')
 local projects = dofile('tests/helpers/projects_session.lua')
 local walkthrough_session = dofile('tests/helpers/walkthrough_session.lua')
 
@@ -478,16 +478,16 @@ T['a tab']['closed leaves no project home, no file watch of the transcript and n
   local here = open('projects-session-closed-tab', true)
   projects.edit(here.transcript, vim.fs.joinpath(here.other, 'src/code.lua'))
   eq(buffers_named('aineo://copy'), 2)
-  local watches_before = office_cells.open_handles(child, 'fs_event')
-  local timers_before = office_cells.open_handles(child, 'timer')
+  local watches_before = uv_handles.open_handles(child, 'fs_event')
+  local timers_before = uv_handles.open_handles(child, 'timer')
 
   child.lua([[require('aineo.entry.projects').let_go(require('aineo.entry.registry').tab_list[1])]])
 
   projects.wait_until('the project’s buffers are gone', function()
     return buffers_named('aineo://copy') == 0
   end)
-  eq(office_cells.open_handles(child, 'fs_event') < watches_before, true)
-  eq(office_cells.open_handles(child, 'timer') <= timers_before, true)
+  eq(uv_handles.open_handles(child, 'fs_event') < watches_before, true)
+  eq(uv_handles.open_handles(child, 'timer') <= timers_before, true)
 end
 
 T['the transcript'] = MiniTest.new_set()
@@ -516,7 +516,7 @@ T['the transcript']['of a tab not yet written looks for its file and its subagen
   open('projects-session-polling', false)
 
   eq({
-    office_cells.open_handles(child, 'timer') >= 1,
+    uv_handles.open_handles(child, 'timer') >= 1,
     child.lua_get([[(function()
         local count = 0
         vim.uv.walk(function(handle)

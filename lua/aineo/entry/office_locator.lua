@@ -10,7 +10,7 @@ local office_host = require('aineo.entry.office_host')
 local M = {}
 
 --- The office's entry module, the one module of the office aineo requires.
-local ENTRY_MODULE = 'aineo.office_plugin'
+local ENTRY_MODULE = 'aineo_office'
 
 --- What is told, in one line, when the office is not installed.
 local NOT_INSTALLED =
@@ -49,7 +49,7 @@ local load_failure
 --- speaks no version, `nil`. Once its loader has raised, the line that told
 --- its error is given each time.
 ---
----@return table|nil entry the module `aineo.office_plugin`
+---@return table|nil entry the module `aineo_office`
 ---@return string|nil why one line, when there is no entry module
 ---@return boolean is_installed whether the entry module was found, usable or not
 function M.find()
