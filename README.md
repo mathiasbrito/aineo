@@ -117,10 +117,11 @@ with.
 The office is a screensaver for your tab's Claude Code. Leave the panes column
 of the layout alone for three minutes, or press `\O`, and an animated office
 covers it: Claude Code is a jelly bean at a desk and each subagent is another,
-its name plate giving its type. They type while a tool call runs, read at the file cabinet,
-raise a hand when Claude Code asks you for permission, and get a coffee or nap
-on the sofa when there is nothing to do. The office reads only the transcripts
-Claude Code already writes: it calls no Claude and spends no token.
+its name plate giving its type. They type while a tool call runs, read at the
+file cabinet, raise a hand when Claude Code asks you for permission, and get a
+coffee or nap on the sofa when there is nothing to do. The office reads only
+the transcripts Claude Code already writes: it calls no Claude and spends no
+token.
 
 **We recommend installing it with aineo.** It is a plugin of its own,
 [aineo-office](https://github.com/mathiasbrito/aineo-office), with its own
