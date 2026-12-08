@@ -1,6 +1,204 @@
 # aineo
 
-aineo turns Neovim into a console for [Claude Code](https://claude.com/claude-code).
+**A Neovim console for Claude Code: the real CLI on one side, everything you
+need to steer it and review its work around it.**
+
+aineo is a Neovim plugin that builds a workspace around the interactive CLI of
+[Claude Code](https://claude.com/claude-code). Claude Code runs in a terminal
+on one side of the screen. Around it, aineo gives you a buffer to write your
+next message in, a report of what Claude says it is doing, a pane of what
+changed in your repository with a diff of every file, an explorer that marks
+the files Claude touched, the services you run, and a tab page for each
+session you run in parallel. Claude, in turn, gets tools to report to you, to
+read the terminals and buffers you share with it, and to walk you through code
+in your editor.
+
+aineo is an independent project. It is not affiliated with, endorsed by or
+sponsored by Anthropic; Claude Code is named here only to say what aineo works
+with.
+
+## Contents
+
+- [Why aineo](#why-aineo)
+- [Use cases](#use-cases)
+- [The office](#the-office)
+- [Quick start](#quick-start)
+- [The layout](#the-layout)
+- [Installation in detail](#installation-in-detail)
+- [Keys](#keys)
+- [The changes pane](#the-changes-pane)
+- [Find a file](#find-a-file)
+- [Explain, fix and write code](#explain-fix-and-write-code)
+- [Run your services](#run-your-services)
+- [What Claude tells aineo](#what-claude-tells-aineo)
+- [Settings](#settings)
+- [The activity indicator and tmux](#the-activity-indicator-and-tmux)
+- [Health check](#health-check)
+- [Development](#development)
+- [License](#license)
+
+## Why aineo
+
+- **It is Claude Code itself.** aineo runs Claude Code's own interactive CLI
+  in a Neovim terminal, not a re-implementation of it: your account, your
+  settings, its slash commands, its permission prompts. aineo answers none of
+  Claude Code's questions; every dialog stays yours to answer.
+- **Write in Vim, read at a glance.** Input is an ordinary buffer for your
+  next message, kept as a draft until `\s` sends it, also while Claude is in
+  a turn. Above it, the Agent Report lists what Claude says it is doing, one
+  timed line a report, through a tool aineo gives it.
+- **See every change before you commit it.** The changes pane lists the files
+  changed since the session began, the session's commits, what landed in your
+  working branch and the work of the other worktrees, each file's diff a key
+  away. Agents that work in worktrees report them, and the pane shows that
+  work too.
+- **An explorer that knows what Claude touched.** A tree of the folder Claude
+  works in, with git's marks, the lines added and removed, diagnostics,
+  unsaved edits, and a `✦` on every file Claude's session touched.
+- **Parallel sessions in tabs.** Each tab page runs a Claude Code session of
+  its own, with panes of its own; the tab line shows which ones are working
+  and which stopped while you were away.
+- **Your services beside Claude.** The run pane stacks the dev servers and
+  watchers you start, and Claude can read their output, filtered, without you
+  copying a line of it. A shell you share with Claude, and the buffers you
+  have open, it can read the same way.
+- **Code walkthroughs in your editor.** Ask Claude to walk you through a
+  change: its plan shows in a pane, and each step opens a file with the
+  explanation above the lines it is about. A key moves to the next step.
+- **Explain, review and write code in place.** `\v` explains the code of a
+  buffer, `\vi` looks for potential issues, `\Vf` proposes a fix you accept
+  or reject, and `\w` writes code for a request, each shown over your code.
+  They ask a Claude Code of their own, never the one in your session, and
+  each request is billed as your Claude Code usage is.
+- **The office.** An animated office acts out what Claude Code and its
+  subagents are doing, from the transcripts Claude Code already writes
+  ([The office](#the-office)).
+- **A plain Neovim plugin.** It works with no `setup()` call; every key is
+  also a `<Plug>` mapping and an `:Aineo` command; `:checkhealth aineo`
+  reports what is wrong, key collisions included; `\?` shows a cheatsheet of
+  every key.
+
+## Use cases
+
+- **Review what Claude changed before you commit.** `\g` shows the changes
+  pane. Choose Uncommitted, Session work or a commit, and Enter on a file
+  shows its diff beside the list; once a diff is open it follows the cursor
+  down the files, and `F` widens it to the whole file. `\<CR>` opens the file
+  for editing when you want to change something yourself.
+- **Work on several tasks at once.** `\T` opens a tab with a Claude Code
+  session of its own for each task. The tab line spins `◒` `◓` beside the
+  ones working and shows `●` on those that stopped while you were in another
+  tab; `\1` to `\9` move between them.
+- **Let Claude read your dev server.** Start it with `\x` (`npm run dev`,
+  say), or ask Claude to start it, which Claude Code asks your approval for
+  every time. When something breaks, ask Claude to look: it reads the
+  process's output with `run_output`, filtered by a pattern, with no log
+  pasted by hand.
+- **Follow agents that work in worktrees.** Claude Code and its subagents
+  report each worktree and branch they work in. The changes pane lists that
+  work in its `Reported` section, commit by commit, and shows what an agent
+  has not committed yet while it works.
+- **Understand code you did not write.** After an implementation, ask Claude
+  for a walkthrough and step through it with `\vn` and `\vp`. On an
+  unfamiliar file, `\v` puts an explanation above each part, `\vi` the
+  potential issues; `\vm` marks the ones that matter and `\s` sends them to
+  your session.
+- **Point Claude at the right thing.** In the explorer, `@` pastes `@path`
+  into Claude's prompt; in Input, select lines and `\s` sends those alone.
+- **Keep an eye on the agents at a glance.** Leave the panes column for a few
+  minutes, or press `\O`, and the office shows who types, who reads, who
+  waits for subagents, and who stands with a hand up because Claude Code is
+  asking for your permission.
+
+## The office
+
+![The aineo office: Claude Code's agents at work, drawn in Neovim](https://raw.githubusercontent.com/mathiasbrito/aineo-office/main/assets/office.png)
+
+The office is a screensaver for your tab's Claude Code. Leave the panes column
+of the layout alone for three minutes, or press `\O`, and an animated office
+covers it: Claude Code is a jelly bean at a desk and each subagent is another,
+its name plate giving its type. They type while a tool call runs, read at the file cabinet,
+raise a hand when Claude Code asks you for permission, and get a coffee or nap
+on the sofa when there is nothing to do. The office reads only the transcripts
+Claude Code already writes: it calls no Claude and spends no token.
+
+**We recommend installing it with aineo.** It is a plugin of its own,
+[aineo-office](https://github.com/mathiasbrito/aineo-office), with its own
+help, packs of art you can make and share, and a README; install it beside
+aineo:
+
+```lua
+{ 'mathiasbrito/aineo', version = '*', lazy = false },
+{ 'mathiasbrito/aineo-office', version = '*', lazy = true },
+```
+
+aineo keeps the office's commands (`:Aineo office` and its words), its key
+`\O` and its settings (`office` in aineo's configuration). Without
+aineo-office each says, in one line, that the office is not installed, and
+does nothing else; `:help aineo-office` has the details. The office draws two
+pixels to a cell, so it needs `'termguicolors'`.
+
+## Quick start
+
+### Requirements
+
+- Neovim 0.12 or newer. aineo is tested on the newest Neovim release only.
+- Claude Code installed and signed in: the `claude` command must run from
+  Neovim's `PATH`. The help records the Claude Code versions aineo was
+  measured on (`:help aineo-install`); it states no minimum.
+- `git` 2.36 or newer, for the changes pane.
+- Optionally, a file picker for `\f`: snacks.nvim, fzf-lua, telescope.nvim or
+  mini.pick. With none installed, `\f` lists the files through
+  `vim.ui.select()`.
+
+### Install
+
+With [lazy.nvim](https://github.com/folke/lazy.nvim), aineo and the office:
+
+```lua
+{ 'mathiasbrito/aineo', version = '*', lazy = false },
+{ 'mathiasbrito/aineo-office', version = '*', lazy = true },
+```
+
+aineo is loaded at startup (`lazy = false`) so that it can open its layout as
+Neovim starts; lazy.nvim loads the office the first time aineo asks for it.
+[Installation in detail](#installation-in-detail) tells how to pin a release
+and set options.
+
+### First launch
+
+```sh
+cd ~/projects/demo
+nvim
+```
+
+A bare `nvim` opens the layout and starts Claude Code in the folder Neovim
+started in. Claude Code's own questions, such as whether to trust the folder,
+are answered in its terminal. The session is kept for the folder: the next
+`nvim` there resumes it. Neovim given a file, as `nvim notes.md`, starts as
+usual, and `\o` opens the layout by hand.
+
+### The first keys to learn
+
+aineo's keys follow a prefix, `\`, in Normal mode. In Claude's terminal and
+in Insert mode, `<C-\>` followed by the same letters does the same for most
+of them: `<C-\>i` leaves Claude's terminal for Input.
+
+| Keys | Does |
+|---|---|
+| `\c` | moves to Claude's terminal, ready to type |
+| `\i`, `\s` | move to Input; send what you wrote there to Claude |
+| `\g` | shows the changes pane: what changed, with a diff of each file |
+| `\e` | moves into the explorer |
+| `\T` | opens a tab with a Claude Code session of its own |
+| `\?` | shows a cheatsheet of every key |
+
+`:help aineo` is the reference: the layout, every command and mapping, the
+settings and the limits. `:checkhealth aineo` checks your setup: the Neovim
+version, whether `claude` runs, your settings, your keys and the office.
+
+## The layout
+
 Claude Code's own interactive CLI runs in a terminal on one side of the
 screen, the left by default. Across from it, a column of panes you switch
 between: the Agent Report, which shows what Claude says it is doing, above an
@@ -183,37 +381,7 @@ and its state:
 - **Tabs.** Several Claude Code sessions in one Neovim, one in each tab page,
   each with its own panes.
 
-## Requirements
-
-What each new host needs:
-
-- Neovim 0.12 or newer. aineo is tested on the newest Neovim release only.
-- Claude Code installed and signed in: the `claude` command must run from
-  Neovim's `PATH`. The help records the Claude Code versions aineo was
-  measured on (`:help aineo-install`); it states no minimum.
-- `git` 2.36 or newer, for the changes pane.
-- Optionally, a file picker for `\f`: snacks.nvim, fzf-lua, telescope.nvim or
-  mini.pick. With none installed, `\f` lists the files through
-  `vim.ui.select()`.
-
-## Installation
-
-With [lazy.nvim](https://github.com/folke/lazy.nvim), loaded at startup so
-that the autostart can run:
-
-```lua
-{ 'mathiasbrito/aineo', version = '*', lazy = false }
-```
-
-The office (see The office) is a plugin of its own, aineo-office. To have
-both, install it beside aineo:
-
-```lua
-{ 'mathiasbrito/aineo', version = '*', lazy = false },
-{ 'mathiasbrito/aineo-office', version = '*', lazy = true },
-```
-
-lazy.nvim loads the office the first time aineo asks for it.
+## Installation in detail
 
 `version = '*'` takes the newest release tag (`vX.Y.Z`). The next start of
 Neovim clones aineo by itself, and `:Lazy update` moves it to a newer release
@@ -223,10 +391,14 @@ host, commit lazy.nvim's `lazy-lock.json` with the rest of your configuration
 and run `:Lazy restore` there.
 
 aineo works without a `setup()` call. It has to be loaded at startup for
-the autostart: loaded later, it maps its keys but opens nothing.
+the autostart: loaded later, it maps its keys but opens nothing. The
+autostart does not run when Neovim is given a file, a command, standard
+input, no user interface or a session restored by a plugin, nor inside
+aineo's own terminals; `autostart = false` turns it off (see
+[Settings](#settings)).
 
-To configure it, set `vim.g.aineo` in the spec's `init` function, which
-runs before the plugin loads (see Settings):
+To configure aineo, set `vim.g.aineo` in the spec's `init` function, which
+runs before the plugin loads:
 
 ```lua
 {
@@ -236,37 +408,30 @@ runs before the plugin loads (see Settings):
   init = function()
     vim.g.aineo = { autostart = false }
   end,
-}
+},
+{ 'mathiasbrito/aineo-office', version = '*', lazy = true },
 ```
 
-Then run `:checkhealth aineo`: it reports the Neovim version, whether `claude`
-runs, your settings and your keys (see Health check). `<S-CR>` in the changes
-pane needs your terminal to tell Shift+Return from Return (see The changes
-pane); `\<CR>` needs nothing.
+Then run `:checkhealth aineo` (see [Health check](#health-check)). `<S-CR>`
+in the changes pane needs your terminal to tell Shift+Return from Return (see
+[The changes pane](#the-changes-pane)); `\<CR>` needs nothing.
 
-## Getting started
-
-A bare `nvim` opens the layout and starts Claude Code in the folder Neovim
-started in. It does not when Neovim is given a file, a command, standard
-input, no user interface or a session restored by a plugin, nor inside
-aineo's own terminals. To turn the autostart off, set `autostart = false`
-(see Settings); `\o` opens the layout by hand.
+## Keys
 
 Each panel's table below lists the keys that act in it or open it. Those
-that start with `\` sit behind the prefix, in Normal mode. In Terminal mode and
-in Insert mode, `<C-\>` followed by the same letters, but `s`, does the same:
+that start with `\` sit behind the prefix, in Normal mode. In Terminal mode
+and in Insert mode, `<C-\>` followed by the same letters does the same for
+every key but `\s`, `\?` and those that start with `v`, `V`, `w` or `W`:
 `<C-\>i` moves to Input, `<C-\>c` to Claude, `<C-\>x` runs a command.
 
 Each prefix key is a `<Plug>` mapping too, such as `<Plug>(aineo-send)`, and
-each action is a subcommand of `:Aineo`, such as `:Aineo send`. The changes
+most are a subcommand of `:Aineo` as well, such as `:Aineo send`; the
+cheatsheet, `\?`, shows the command beside each key that has one. The changes
 pane's own keys (`s`, Enter, `j`/`k`, `l`, `h`, `gf`, `<S-CR>` and `F`) are
 keys of the pane's buffers alone, with no prefix, no `<Plug>` mapping and no
 subcommand, and so are the explorer's. `\` is also Neovim's default leader;
 `:checkhealth aineo` warns when the leader or a mapping of yours collides
 with aineo's keys.
-
-Each session aineo starts is kept for its folder: the next start there
-resumes it.
 
 ### Global
 
@@ -291,7 +456,7 @@ resumes it.
 | `\Ws` | while written code shows: type how to change it, and it is asked for again in place of the proposals left |
 | `\vc` | cleans the buffer of everything the `\v`, `\V` and `\w` keys added (answers, marks, a fix or written code, requests that run, kept answers), leaving its text and undo history as they were |
 | `\pw` | shows the walkthrough pane, the plan of the walkthrough Claude gave you, and moves into it (Enter there asks Claude to go to the step under the cursor) |
-| `\vn`, `\vp`, `\vq` | while a walkthrough step is shown (see What Claude tells aineo), ask the agent for the next step, the previous one, or the end, which also clears its bands; `\vc` clears them too, sending nothing |
+| `\vn`, `\vp`, `\vq` | while a walkthrough step is shown (see [What Claude tells aineo](#what-claude-tells-aineo)), ask the agent for the next step, the previous one, or the end, which also clears its bands; `\vc` clears them too, sending nothing |
 | `\Vq` | ends the walkthrough as `\vq` does, and asks the agent to write the whole walkthrough as an HTML file and a PDF in `walkthrough.record_folder` under Claude's folder, the walkthrough plan on the first page, then every step of the plan in full, those you did not reach too, each with its explanation and the code it marked; aineo tells you when the record is there |
 | `\vm` | marks the issues on the cursor's line (on each selected line in Visual mode), or unmarks them; `\s` then sends the marked issues to Claude |
 | `]v`, `[v` | jump to the next and the previous explanation or issue of the buffer |
@@ -377,7 +542,7 @@ and, in Terminal mode, `<C-\>Z` do the same.
 
 A file opened with `\f` is revealed in the explorer when it shows: its folders unfold, the explorer's window scrolls to the line and its own cursor goes there, while the cursor stays in the file. Entering a file any other way moves no cursor. While the explorer shows a worktree, a file of the folder Claude works in that you open (with `:e`, `\f` or a picker) takes the explorer back to that folder and follows the file there; the changes pane keeps its view, and the explorer shows the focused work again at its next change.
 
-What the tree shows besides the names, each a look that `explorer.*` turns off (see Settings below), display only, so the keys read the same lines:
+What the tree shows besides the names, each a look that `explorer.*` turns off (see [Settings](#settings)), display only, so the keys read the same lines:
 
 | Look | Shows |
 |---|---|
@@ -483,7 +648,7 @@ Every part takes its colour from your colour scheme, through the
   and forth again, keeping what you chose.
 - **Work Claude reports.** Claude Code and its subagents tell aineo of each
   worktree they work in and every branch they work on there, each with the
-  commit it started from (see What Claude tells aineo), and the pane shows
+  commit it started from (see [What Claude tells aineo](#what-claude-tells-aineo)), and the pane shows
   that work as its focused view. The default view then starts with a
   `Reported` section, a tree: each task's label and age, its worktrees
   below, indented, and each worktree's branches below them, a `*` on the
@@ -573,7 +738,7 @@ Claude's terminal included. With none installed it lists the files through
 `vim.ui.select()`: the repository's tracked files and the untracked ones your
 ignore rules leave in, or, outside a repository, a walk of the folder.
 
-## Explain code
+## Explain, fix and write code
 
 `\v` asks a Claude Code of its own, never the one in your session, to explain
 the code of the current file, and shows each explanation as virtual lines
@@ -775,7 +940,7 @@ and `run_stop` are not.
   session's repository, is refused, naming the item; the agent corrects it
   and calls again. It only informs aineo: the changes pane lists the
   worktree and its branches in its `Reported` section and shows that work
-  as its focused view (see The changes pane), and `s` lists it first.
+  as its focused view (see [The changes pane](#the-changes-pane)), and `s` lists it first.
   aineo's own `PostToolUse` hook catches the plain `git worktree add`,
   `git checkout -b`, `git switch -c` and `git branch <name>` commands
   Claude's `Bash` tool runs too, as a safety net: a branch made in a
@@ -881,21 +1046,6 @@ background only prints how to attach to it: open it with `\S`, which
 attaches a new tab to it, or with `claude attach <id>` outside aineo.
 `:help aineo-agent-view` has the details.
 
-## The office
-
-The office is a screensaver for your tab's Claude Code: when you leave the
-panes column of the layout alone for three minutes (`office.idle_ms`), an
-animated office covers it, where your Claude Code is a jelly bean at a desk
-and each subagent is another, acting out what the session does. `\O` or
-`:Aineo office` shows it at once.
-
-It is a plugin of its own, aineo-office (see Installation), with its packs,
-its own README and its own help (`:help aineo-office.txt`, once installed).
-aineo keeps the commands, `:Aineo office` and its words, the key `\O` and
-the settings, `office` in aineo's configuration. Without aineo-office,
-`:Aineo office`, its words and `\O` each say, in one line, that the office
-is not installed, and do nothing else; `:help aineo-office` has the details.
-
 ## Settings
 
 aineo reads `vim.g.aineo`, a table set before it loads, or the options
@@ -915,6 +1065,7 @@ vim.g.aineo = {
   layout = {
     report_height = 2 / 3,
     claude_side = 'left',
+    orientation = 'auto',
     explorer_column = 'right',
     explorer_width = 1 / 4,
     file_beside_explorer = true,
@@ -927,6 +1078,15 @@ vim.g.aineo = {
   },
   tabs = { padding = 2, always_show = true },
   find = { picker = 'auto' },
+  walkthrough = { record_folder = 'walkthroughs' },
+  explorer = {
+    guides = true,
+    icons = true,
+    dim = true,
+    counts = true,
+    compact = true,
+    diagnostics = true,
+  },
   explain = {
     model = 'sonnet',
     timeout_ms = 180000,
@@ -971,6 +1131,7 @@ vim.g.aineo = {
 | `claude.hide_multiplexer` | `true` | Whether Claude Code starts without the variables that tell it a terminal multiplexer runs it (see below). |
 | `layout.report_height` | `2/3` | The Report's share of the panes column, a number strictly between 0 and 1. |
 | `layout.claude_side` | `'left'` | The side of the screen Claude Code's terminal is on, `'left'` or `'right'`; the panes column is on the other side and the file column between. |
+| `layout.orientation` | `'auto'` | How the layout lies: `'horizontal'` in columns side by side, `'vertical'` in bands stacked from top to bottom, and `'auto'` in bands while the screen is taller than wide (fewer columns than twice its lines) and in columns otherwise, turning as the editor is resized. `:Aineo layout vertical`, `horizontal` and `auto` switch every tab live. |
 | `layout.explorer_column` | `'right'` | Where the explorer column is: `'left'` or `'right'` keeps the explorer always visible as a column the full height of the screen at that side, beside the other three, and `\e` moves into it; `false` keeps the explorer a pane that `\e` shows. A call to `setup()` applies it at once in every tab. |
 | `layout.explorer_width` | `1 / 4` | The explorer column's width: a number strictly between 0 and 1 is that share of the screen's width, rounded down to whole columns but never fewer than 40, and follows the screen as it is resized; a whole number of at least 1 is that many columns, as is. It does nothing while `layout.explorer_column` is `false`. |
 | `layout.file_beside_explorer` | `true` | Where the file column opens while the explorer column is shown and the file was picked in neither the explorer nor a pane of the panes column (Input's prompt is none), such as with `\f`: beside the explorer column (on its right when the explorer column is at the left edge, on its left when at the right edge), or, with `false`, between Claude Code and the panes column. A file picked in the explorer opens beside it and one picked in the panes column between Claude Code and the panes column, whatever this says; an open file column moves to the place of the panel a file is picked in next. `\E` and a live `setup()` that changes this option move an open file column to where it belongs. |
@@ -1010,7 +1171,7 @@ vim.g.aineo = {
 | `mcp.read_buffers` | `true` | Whether Claude may list and read the buffers you have open with `buffers` and `buffer_read`, outside Claude Code's own `Read` permission rules; `false` turns both off. `terminal_output` reads what you share either way. See `:help aineo-config-mcp.read_buffers`. |
 
 The `office` settings are the office's, read when aineo-office is installed
-(see The office); without it, aineo takes them unchecked and nothing reads
+(see [The office](#the-office)); without it, aineo takes them unchecked and nothing reads
 them.
 
 The highlight groups can be overridden in a colorscheme or with
@@ -1063,12 +1224,6 @@ when it is, its packs found) and why the autostart did or
 did not run.
 It starts no Claude session and opens no layout; the one command it runs is
 `claude.cmd` with `--version` appended.
-
-## More
-
-`:help aineo` is the reference: the layout, every command and mapping, the
-Report, Send, the changes pane, the run pane, tabs, sessions, finding a file,
-explaining code, the office's commands, the autostart and the limits.
 
 ## Development
 
