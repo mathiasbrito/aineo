@@ -112,7 +112,7 @@ with.
 
 ## The office
 
-![The aineo office: Claude Code's agents at work, drawn in Neovim](https://raw.githubusercontent.com/mathiasbrito/aineo-office/main/assets/office.png)
+![The office over aineo's layout: Claude Code asks for permission on the left, and the subagent that asked raises its hand in the office](https://raw.githubusercontent.com/mathiasbrito/aineo-office/main/assets/office-in-layout.png)
 
 The office is a screensaver for your tab's Claude Code. Leave the panes column
 of the layout alone for three minutes, or press `\O`, and an animated office
