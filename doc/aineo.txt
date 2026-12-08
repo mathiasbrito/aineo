@@ -76,11 +76,13 @@ leaving the mode you were in (|aineo-terminal-keys|).
 
 aineo answers none of Claude Code's questions: its permission prompts, its
 trust dialog and every other dialog are yours to answer, in its terminal.
-aineo allows six tools of its own without asking, the report tool,
-`announce_work`, `run_output`, `test_layout`, `walkthrough_plan` and
-`walkthrough_step` (|aineo-report|, |aineo-run-tools|, |aineo-test-layout|,
-|aineo-walkthrough|), and nothing else: Claude Code asks you before every run
-or stop of a process.
+aineo allows these tools of its own without asking: the report tool,
+`announce_work`, `run_output`, `test_layout`, `walkthrough_plan`,
+`walkthrough_step` and `terminal_output`, and `buffers` and `buffer_read`
+while `mcp.read_buffers` holds (|aineo-report|, |aineo-run-tools|,
+|aineo-test-layout|, |aineo-walkthrough|, |aineo-terminal-share|,
+|aineo-config-mcp.read_buffers|). Nothing else: Claude Code asks you before
+every run or stop of a process.
 
 ==============================================================================
 2. REQUIREMENTS AND INSTALLATION                               *aineo-install*
