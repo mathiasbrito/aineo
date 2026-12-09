@@ -3,6 +3,13 @@
 **A Neovim console for Claude Code: the real CLI on one side, everything you
 need to steer it and review its work around it.**
 
+[![Watch the aineo demo, 10 minutes: Claude Code in Neovim, done right](assets/demo-thumbnail.png)](https://youtu.be/IJf9Fe1E6A4)
+
+*The demo, 10 minutes on YouTube: a feature asked for and built, servers and
+their logs, shared terminals, a walkthrough, issues and their fixes, a review
+of the changes, and the office with a team of agents. It is a scripted
+session, in which a stand-in plays Claude's part.*
+
 aineo is a Neovim plugin that builds a workspace around the interactive CLI of
 [Claude Code](https://claude.com/claude-code). Claude Code runs in a terminal
 on one side of the screen. Around it, aineo gives you a buffer to write your
@@ -165,6 +172,12 @@ aineo is loaded at startup (`lazy = false`) so that it can open its layout as
 Neovim starts; lazy.nvim loads the office the first time aineo asks for it.
 [Installation in detail](#installation-in-detail) tells how to pin a release
 and set options.
+
+> [!TIP]
+> Setting up Neovim from zero? [mathias-dotfiles/nvim](https://github.com/mathias-dotfiles/nvim)
+> is a complete configuration built on lazy.nvim, with aineo and the office
+> already in it. Clone it to `~/.config/nvim` and start from there; its
+> README lists what it needs.
 
 ### First launch
 
