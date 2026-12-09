@@ -400,7 +400,7 @@ and its state:
 `version = '*'` takes the newest release tag (`vX.Y.Z`). The next start of
 Neovim clones aineo by itself, and `:Lazy update` moves it to a newer release
 when one is tagged. To stay on one release, give a `tag`, such as
-`tag = 'v0.2.53'`, in place of `version`. To get the same commit on another
+`tag = 'v0.3.0'`, in place of `version`. To get the same commit on another
 host, commit lazy.nvim's `lazy-lock.json` with the rest of your configuration
 and run `:Lazy restore` there.
 
